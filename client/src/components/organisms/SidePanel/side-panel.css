@@ -350,9 +350,14 @@
         min-height: 0;
       }
 
+      /* Its scrollbar sits in the gutter beside the rows, inside the panel's
+         own scrollbar gutter. */
       .users-list {
         flex: 0 1 auto;
         min-height: 0;
+        width: calc(100% + 5px);
+        margin-right: -5px;
+        padding-right: 5px;
         overflow-y: auto;
       }
 
@@ -388,6 +393,14 @@
 
     .side-panel-content .content-item .content-title {
       cursor: unset;
+    }
+
+    /* Pushes the scroll area into the panel's right padding so its scrollbar
+       sits beside the content rather than over it. */
+    .side-panel-content {
+      width: calc(100% + 8px);
+      margin-right: -8px;
+      padding-right: 8px;
     }
   }
 }

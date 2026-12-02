@@ -23,6 +23,8 @@
     margin: 0;
     padding: 8px 16px;
     border-radius: var(--radius-panel);
+    background-color: var(--color-action);
+    color: var(--color-on-action);
     box-shadow: var(--shadow-small);
     font-size: 1rem;
     font-weight: 700;
