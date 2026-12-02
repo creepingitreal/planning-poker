@@ -1,1 +1,1 @@
-export const COFFEE_VOTE = 'coffee'
+export { COFFEE_VOTE, VOTE_DECK } from '../../../shared/voteDeck.mjs'
