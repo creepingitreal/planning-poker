@@ -1,19 +1,12 @@
-# generated files
-.DS_Store
-target/
-generated/
-dist/
+# Dependencies and build output
 node_modules/
+dist/
+coverage/
 
-# dependencies
-Dependencies.toml
-**/node_modules/
-**/dist/
-**/coverage/
+# Environment files (keep real values out of git)
+.env*
+!.env.example
 
-# config files
-Config.toml
-# the config files used for testing, Uncomment the following line if you want to commit the test config files
-#!**/tests/Config.toml
+# OS and editor files
+.DS_Store
 /.idea/
-
