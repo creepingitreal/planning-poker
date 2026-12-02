@@ -1,0 +1,21 @@
+// The planning poker cards, shared so the server only accepts votes the client
+// can actually cast.
+export const COFFEE_VOTE = 'coffee'
+
+export const VOTE_DECK = Object.freeze([
+  1,
+  2,
+  3,
+  5,
+  8,
+  13,
+  21,
+  34,
+  55,
+  89,
+  '?',
+  COFFEE_VOTE,
+])
+
+// `null` means "no vote" (e.g. after the round is cleared).
+export const isValidVote = (vote) => vote === null || VOTE_DECK.includes(vote)

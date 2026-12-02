@@ -25,6 +25,7 @@
             v-show="activeTool === 'poker'"
             :room="room"
             :players="players"
+            :revealed="pokerRevealed"
           />
         </Transition>
         <Transition name="tool-fade">
@@ -70,6 +71,7 @@ const room = ref({
 const shareUrl = ref('')
 const players = roomPlayers
 const hostId = ref(null)
+const pokerRevealed = ref(false)
 const createEmptyBoard = () => ({
   columns: [
     { id: 'went-well', title: 'Went Well' },
@@ -83,8 +85,6 @@ const board = ref(createEmptyBoard())
 const timer = ref({ duration: 300, remaining: 300, running: false })
 
 const copied = ref(false)
-const clientId = localStorage.getItem('poker_client_id') || crypto.randomUUID()
-localStorage.setItem('poker_client_id', clientId)
 
 const formattedTime = computed(() => {
   const total = Math.max(0, timer.value?.remaining ?? 0)
@@ -93,13 +93,13 @@ const formattedTime = computed(() => {
   return `${minutes}:${String(seconds).padStart(2, '0')}`
 })
 
-const saveSession = (roomData, userName) => {
+const saveSession = (roomData, userName, sessionToken) => {
   localStorage.setItem(
     `poker_session_${roomData.roomId}`,
     JSON.stringify({
       room: roomData,
       name: userName,
-      clientId,
+      sessionToken,
       savedAt: Date.now(),
     }),
   )
@@ -140,11 +140,11 @@ const setTimer = (duration) => {
   socket.emit('resetTimer', { roomId: room.value.roomId, duration })
 }
 
-const handleRoomJoined = ({ roomId, roomName }) => {
+const handleRoomJoined = ({ roomId, roomName, sessionToken }) => {
   room.value.roomId = roomId
   room.value.roomName = roomName
 
-  saveSession(room.value, name.value)
+  saveSession(room.value, name.value, sessionToken)
   setCurrentRoom(roomId, roomName)
 
   joined.value = true
@@ -172,10 +172,12 @@ const handleUpdateRoom = ({
   shareUrl: url,
   roomName,
   hostId: currentHostId,
+  revealed,
 }) => {
   if (url) shareUrl.value = url
   if (roomName) room.value.roomName = roomName
   hostId.value = currentHostId ?? null
+  if (typeof revealed === 'boolean') pokerRevealed.value = revealed
 }
 
 const handleUpdateBoard = ({ board: boardData }) => {
@@ -206,8 +208,7 @@ onMounted(() => {
       socket.emit('joinRoom', {
         room: session.room,
         user: session.name,
-        clientId: session.clientId || clientId,
-        fromLink: true,
+        sessionToken: session.sessionToken,
       })
       return
     }

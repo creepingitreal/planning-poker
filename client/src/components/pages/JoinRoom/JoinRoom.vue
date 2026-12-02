@@ -53,7 +53,7 @@ import socket from '../../../../socket.js'
 import './join-room.css'
 import BrandLogo from '@brand/logo.svg?component'
 import { onMounted, onUnmounted, ref } from 'vue'
-import { generateRoomId, randomNameGenerator } from '../../../js/generators.js'
+import { randomNameGenerator } from '../../../js/generators.js'
 import { useRouter } from 'vue-router'
 import { setCurrentRoom, TOOLS } from '../../../js/roomNav.js'
 import { showMessage } from '../../../js/messages.js'
@@ -68,22 +68,15 @@ let inviteTool = invite.inviteTool
 const roomName = ref('')
 
 const name = ref('')
-const room = ref({
-  roomId: '',
-  roomName: '',
-})
 const roomNameInput = ref('')
 const locked = ref(false)
-const clientId = localStorage.getItem('poker_client_id') || crypto.randomUUID()
-localStorage.setItem('poker_client_id', clientId)
-
-const saveSession = (roomData, userName) => {
+const saveSession = (roomData, userName, sessionToken) => {
   localStorage.setItem(
     `poker_session_${roomData.roomId}`,
     JSON.stringify({
       room: roomData,
       name: userName,
-      clientId,
+      sessionToken,
       savedAt: Date.now(),
     }),
   )
@@ -106,8 +99,6 @@ const joinRoom = () => {
       roomName: roomId.value ? '' : roomNameInput.value,
     },
     user: name.value,
-    clientId,
-    fromLink: !!roomId.value,
   })
 }
 
@@ -117,23 +108,20 @@ const createRoom = () => {
     return
   }
 
-  room.value.roomName = roomNameInput.value || randomNameGenerator()
-  room.value.roomId = generateRoomId()
-
+  // The server generates the room ID and returns it in roomJoined.
   socket.emit('createRoom', {
-    room: { ...room.value, locked: locked.value },
+    room: {
+      roomName: roomNameInput.value || randomNameGenerator(),
+      locked: locked.value,
+    },
     user: name.value,
-    clientId,
   })
 
   locked.value = false
 }
 
-const handleRoomJoined = ({ roomId, roomName }) => {
-  room.value.roomId = roomId
-  room.value.roomName = roomName
-
-  saveSession(room.value, name.value)
+const handleRoomJoined = ({ roomId, roomName, sessionToken }) => {
+  saveSession({ roomId, roomName }, name.value, sessionToken)
   setCurrentRoom(roomId, roomName)
 
   const tool = inviteTool

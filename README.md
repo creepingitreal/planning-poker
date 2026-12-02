@@ -144,16 +144,15 @@ Suggested first pass sequence:
 
 ## Socket Events
 
-| Event                | Direction       | Description                            |
-| -------------------- | --------------- | -------------------------------------- |
-| \`createRoom\`       | Client → Server | Create a new room                      |
-| \`joinRoom\`         | Client → Server | Join an existing room by ID or name    |
-| \`getRoomName\`      | Client → Server | Resolve a room name from its ID        |
-| \`castVote\`         | Client → Server | Submit a vote                          |
-| \`revealVotes\`      | Client → Server | Toggle vote visibility for all players |
-| \`clearVotes\`       | Client → Server | Reset all votes in a room              |
-| \`roomJoined\`       | Server → Client | Confirms successful room join          |
-| \`updateRoom\`       | Server → Client | Broadcasts current players and votes   |
-| \`toggleVisibility\` | Server → Client | Broadcasts vote visibility state       |
-| \`roomNameResolved\` | Server → Client | Returns the room name for a given ID   |
-| \`roomError\`        | Server → Client | Reports a room-level error             |
+| Event                | Direction       | Description                                                              |
+| -------------------- | --------------- | ------------------------------------------------------------------------ |
+| \`createRoom\`       | Client → Server | Create a new room (the server generates the room ID)                     |
+| \`joinRoom\`         | Client → Server | Join by ID (invite link) or by name; send \`sessionToken\` to rejoin      |
+| \`getRoomName\`      | Client → Server | Resolve a room name from its ID                                          |
+| \`castVote\`         | Client → Server | Submit a vote (must be a card from \`shared/voteDeck.mjs\`)              |
+| \`revealVotes\`      | Client → Server | Show or hide votes for all players                                       |
+| \`clearVotes\`       | Client → Server | Reset all votes in a room and hide them                                  |
+| \`roomJoined\`       | Server → Client | Confirms the join with \`roomId\`, \`roomName\` and a private \`sessionToken\` |
+| \`updateRoom\`       | Server → Client | Broadcasts players, votes, host and whether votes are \`revealed\`       |
+| \`roomNameResolved\` | Server → Client | Returns the room name for a given ID                                     |
+| \`roomError\`        | Server → Client | Reports a room-level error                                               |

@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import socket from '../../../../socket.js'
 import { createTestRouter, receiveSocketEvent } from '../../../test/helpers.js'
 import {
@@ -14,7 +14,6 @@ import JoinRoom from './JoinRoom.vue'
 import { currentMessage } from '../../../js/messages.js'
 
 vi.mock('../../../js/generators.js', () => ({
-  generateRoomId: () => 'generated-room',
   randomNameGenerator: () => 'Generated Sprint',
 }))
 
@@ -23,10 +22,6 @@ const mountJoin = async (invite) => {
   const wrapper = mount(JoinRoom, { global: { plugins: [router] } })
   return { wrapper, router }
 }
-
-beforeEach(() => {
-  localStorage.setItem('poker_client_id', 'known-client')
-})
 
 describe('JoinRoom', () => {
   it('keeps the users live on the dashboard immediately after creating a room', async () => {
@@ -94,7 +89,7 @@ describe('JoinRoom', () => {
     expect(socket.emit).not.toHaveBeenCalled()
   })
 
-  it('joins a named room using the persistent browser identity', async () => {
+  it('joins a named room without sending any client identity', async () => {
     const { wrapper } = await mountJoin()
     await wrapper.get('[placeholder="Username *"]').setValue('Alex')
     await wrapper.get('[placeholder="Sprint Name"]').setValue('Team Sprint')
@@ -104,13 +99,14 @@ describe('JoinRoom', () => {
     expect(socket.emit).toHaveBeenCalledWith('joinRoom', {
       room: { roomId: '', roomName: 'Team Sprint' },
       user: 'Alex',
-      clientId: 'known-client',
-      fromLink: false,
     })
   })
 
   it('resolves invite room names and allows joining with enter', async () => {
-    const { wrapper } = await mountJoin({ inviteRoomId: 'room-one', inviteTool: 'retro' })
+    const { wrapper } = await mountJoin({
+      inviteRoomId: 'room-one',
+      inviteTool: 'retro',
+    })
 
     expect(socket.emit).toHaveBeenCalledWith('getRoomName', 'room-one')
     await receiveSocketEvent('roomNameResolved', { roomName: 'Team Sprint' })
@@ -124,8 +120,6 @@ describe('JoinRoom', () => {
     expect(socket.emit).toHaveBeenLastCalledWith('joinRoom', {
       room: { roomId: 'room-one', roomName: '' },
       user: 'Alex',
-      clientId: 'known-client',
-      fromLink: true,
     })
   })
 
@@ -139,13 +133,8 @@ describe('JoinRoom', () => {
       await wrapper.get(selector).trigger('keyup', { key: 'Enter' })
 
       expect(socket.emit).toHaveBeenLastCalledWith('createRoom', {
-        room: {
-          roomId: 'generated-room',
-          roomName: 'Team Sprint',
-          locked: false,
-        },
+        room: { roomName: 'Team Sprint', locked: false },
         user: 'Alex',
-        clientId: 'known-client',
       })
     },
   )
@@ -165,13 +154,8 @@ describe('JoinRoom', () => {
       await wrapper.get('.accent').trigger('click')
 
       expect(socket.emit).toHaveBeenCalledWith('createRoom', {
-        room: {
-          roomId: 'generated-room',
-          roomName: expectedName,
-          locked: true,
-        },
+        room: { roomName: expectedName, locked: true },
         user: 'Alex',
-        clientId: 'known-client',
       })
       expect(wrapper.get('#invite-only').element.checked).toBe(false)
       await receiveSocketEvent('roomJoined', {
@@ -185,7 +169,10 @@ describe('JoinRoom', () => {
   )
 
   it('takes invited users straight to the shared tool', async () => {
-    const { wrapper, router } = await mountJoin({ inviteRoomId: 'room-one', inviteTool: 'wheel' })
+    const { wrapper, router } = await mountJoin({
+      inviteRoomId: 'room-one',
+      inviteTool: 'wheel',
+    })
     await wrapper.get('[placeholder="Username *"]').setValue('Alex')
     await wrapper.get('.button-section > button').trigger('click')
 
@@ -206,6 +193,7 @@ describe('JoinRoom', () => {
     await receiveSocketEvent('roomJoined', {
       roomId: 'room-one',
       roomName: 'Team',
+      sessionToken: 'server-token',
     })
     await flushPromises()
 
@@ -214,7 +202,7 @@ describe('JoinRoom', () => {
     expect(JSON.parse(localStorage.getItem('poker_session_room-one'))).toEqual({
       room: { roomId: 'room-one', roomName: 'Team' },
       name: 'Alex',
-      clientId: 'known-client',
+      sessionToken: 'server-token',
       savedAt: expect.any(Number),
     })
   })
