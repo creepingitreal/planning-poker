@@ -60,7 +60,9 @@ describe('RetroCard', () => {
     ).toBe(true)
     await wrapper.setProps({ myLikes: 2 })
     expect(
-      wrapper.get('[aria-label="Like card again (you liked 2 times)"]').exists(),
+      wrapper
+        .get('[aria-label="Like card again (you liked 2 times)"]')
+        .exists(),
     ).toBe(true)
   })
 
@@ -103,7 +105,12 @@ describe('RetroCard', () => {
     const wrapper = mount(RetroCard, {
       props: {
         iconButtons: [
-          { name: 'edit', label: 'Edit card', title: 'Edit', iconName: 'edit-icon' },
+          {
+            name: 'edit',
+            label: 'Edit card',
+            title: 'Edit',
+            iconName: 'edit-icon',
+          },
           { name: 'delete', label: 'Delete card', title: 'Delete', icon: 'X' },
         ],
       },

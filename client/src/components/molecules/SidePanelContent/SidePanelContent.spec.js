@@ -56,7 +56,9 @@ describe('SidePanelContent', () => {
         stubs: { transition: TransitionStub },
       },
     })
-    const hooks = transitions.find((attrs) => attrs.name === 'side-panel-expand')
+    const hooks = transitions.find(
+      (attrs) => attrs.name === 'side-panel-expand',
+    )
     const el = document.createElement('div')
     Object.defineProperty(el, 'scrollHeight', { value: 120 })
 

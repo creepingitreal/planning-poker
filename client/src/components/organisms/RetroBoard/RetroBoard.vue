@@ -76,7 +76,11 @@
     </div>
 
     <div class="columns-container">
-      <div v-for="column in board.columns" :key="column.id" class="retro-column">
+      <div
+        v-for="column in board.columns"
+        :key="column.id"
+        class="retro-column"
+      >
         <input
           class="column-title"
           :value="column.title"
@@ -154,7 +158,9 @@
             class="card-overlay"
             :class="editingCard ? 'edit-card-form' : 'add-card-form'"
             :color="editingCard?.color ?? myColor"
-            :icon-buttons="editingCard ? saveCardIconButtons : addCardIconButtons"
+            :icon-buttons="
+              editingCard ? saveCardIconButtons : addCardIconButtons
+            "
             :show-like="false"
             @icon-click="submitComposer"
             @keydown.esc="closeComposer"
