@@ -28,6 +28,29 @@ body {
   font-family: var(--font-body);
 }
 
+/* Every scroller is a thin brand line on a clear track. */
+:where(*) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-action) transparent;
+}
+
+/* Safari doesn't support scrollbar-color yet. */
+@supports not (scrollbar-color: auto) {
+  :where(*)::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+  }
+
+  :where(*)::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  :where(*)::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background-color: var(--color-action);
+  }
+}
+
 main {
   padding: 0 20px;
 
@@ -39,7 +62,9 @@ main {
     font-size: 1.4rem;
   }
 
-  :where(button:not(.logo, .spin-button, .tool-tab, .icon-only, .link, :has(.icon))) {
+  :where(
+    button:not(.logo, .spin-button, .tool-tab, .icon-only, .link, :has(.icon))
+  ) {
     font-size: 1rem;
   }
 }
@@ -166,7 +191,9 @@ button {
   }
 }
 
-:where(button:not(.logo, .spin-button, .tool-tab, .icon-only, .link, :has(.icon))) {
+:where(
+  button:not(.logo, .spin-button, .tool-tab, .icon-only, .link, :has(.icon))
+) {
   border: 1px solid var(--color-action);
   border-radius: var(--radius-control);
   line-height: 40px;
@@ -209,7 +236,7 @@ button {
     cursor: not-allowed;
     opacity: 0.5;
   }
-  
+
   &.accent {
     color: var(--color-on-accent);
     border-color: transparent;

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="users-panel">
     <ul class="users-list">
       <li v-for="player in roomUsers" :key="player.id" class="users-list-item">
         <span

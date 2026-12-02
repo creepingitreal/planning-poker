@@ -215,6 +215,79 @@ describe('SpinTheWheel', () => {
     expect(wrapper.get('.spin-button').element.disabled).toBe(false)
   })
 
+  it('announces the winner above the wheel in their colour until the next spin', async () => {
+    const wrapper = mount(SpinTheWheel, {
+      props: {
+        players: { sam: { user: 'Sam', color: '#123456' } },
+        manualNames: ['Alex'],
+      },
+    })
+    const spinner = wrapper.getComponent({ name: 'VueWheelSpinner' })
+    const region = wrapper.get('.wheel-winner')
+
+    expect(region.attributes('aria-live')).toBe('polite')
+    expect(wrapper.find('.wheel-winner-badge').exists()).toBe(false)
+
+    spinner.vm.$emit('spin-end', 0)
+    await nextTick()
+    const badge = wrapper.get('.wheel-winner-badge')
+    expect(badge.text()).toBe('Sam wins!')
+    expect(badge.element.style.backgroundColor).toBe('rgb(18, 52, 86)')
+    expect(badge.element.style.color).toBe('rgb(255, 255, 255)')
+
+    spinner.vm.$emit('spin-start')
+    await nextTick()
+    expect(wrapper.find('.wheel-winner-badge').exists()).toBe(false)
+  })
+
+  it('announces nothing when the reported winner is out of range', async () => {
+    const wrapper = mount(SpinTheWheel, { props: { manualNames: ['Alex'] } })
+
+    wrapper.getComponent({ name: 'VueWheelSpinner' }).vm.$emit('spin-end', 5)
+    await nextTick()
+    expect(wrapper.vm.winnerResult).toBeNull()
+    expect(wrapper.find('.wheel-winner-badge').exists()).toBe(false)
+  })
+
+  it('hides slice names on small screens and follows screen size changes', async () => {
+    const query = {
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => query),
+    )
+    const wrapper = mount(SpinTheWheel, {
+      props: { manualNames: ['Alex', 'Sam'] },
+    })
+    await nextTick()
+    const sliceTexts = () =>
+      wrapper
+        .getComponent({ name: 'VueWheelSpinner' })
+        .props('slices')
+        .map((slice) => slice.text)
+
+    expect(window.matchMedia).toHaveBeenCalledWith('(min-width: 640px)')
+    expect(sliceTexts()).toEqual(['', ''])
+
+    const [, onChange] = query.addEventListener.mock.calls[0]
+    onChange({ matches: true })
+    await nextTick()
+    expect(sliceTexts()).toEqual(['Alex', 'Sam'])
+
+    wrapper.getComponent({ name: 'VueWheelSpinner' }).vm.$emit('spin-end', 1)
+    onChange({ matches: false })
+    await nextTick()
+    expect(sliceTexts()).toEqual(['', ''])
+    expect(wrapper.get('.wheel-winner-badge').text()).toBe('Sam wins!')
+
+    wrapper.unmount()
+    expect(query.removeEventListener).toHaveBeenCalledWith('change', onChange)
+    vi.unstubAllGlobals()
+  })
+
   it('redraws only at a positive width and disconnects its observer on unmount', () => {
     const wrapper = mount(SpinTheWheel)
 

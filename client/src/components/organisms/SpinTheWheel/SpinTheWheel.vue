@@ -1,5 +1,12 @@
 <template>
   <section class="wheel-tool">
+    <div class="wheel-winner" aria-live="polite">
+      <Transition name="wheel-winner">
+        <p v-if="winnerResult" class="wheel-winner-badge" :style="winnerStyle">
+          {{ winnerResult.text }} wins!
+        </p>
+      </Transition>
+    </div>
     <VueWheelSpinner
       ref="spinner"
       :slices="slices"
@@ -61,6 +68,9 @@ export default {
         won: null,
       },
       resizeObserver: null,
+      // Names don't fit in narrow slices, so small screens show colours only.
+      showSliceNames: true,
+      sliceNameQuery: null,
     }
   },
   computed: {
@@ -87,9 +97,16 @@ export default {
     slices() {
       return this.participantNames.map((name) => ({
         color: this.participantColors[name],
-        text: name,
+        text: this.showSliceNames ? name : '',
         textColor: getContrastingTextColour(this.participantColors[name]),
       }))
+    },
+    winnerStyle() {
+      const colour = this.winnerResult?.color
+      return {
+        backgroundColor: colour,
+        color: getContrastingTextColour(colour),
+      }
     },
     safeWinnerIndex() {
       return Math.min(this.defaultWinner, Math.max(0, this.slices.length - 1))
@@ -109,10 +126,21 @@ export default {
     },
     onSpinEnd(winnerIndex) {
       this.isSpinning = false
-      this.winnerResult = this.slices[winnerIndex]
+      const name = this.participantNames[winnerIndex]
+      this.winnerResult = name
+        ? { text: name, color: this.participantColors[name] }
+        : null
+    },
+    updateSliceNames(event) {
+      this.showSliceNames = event.matches
     },
   },
   mounted() {
+    this.sliceNameQuery = window.matchMedia?.('(min-width: 640px)') ?? null
+    if (this.sliceNameQuery) {
+      this.showSliceNames = this.sliceNameQuery.matches
+      this.sliceNameQuery.addEventListener('change', this.updateSliceNames)
+    }
     const styles = getComputedStyle(this.$el)
     const font =
       styles.getPropertyValue('--font-wheel').trim() ||
@@ -129,6 +157,7 @@ export default {
   },
   beforeUnmount() {
     this.resizeObserver?.disconnect()
+    this.sliceNameQuery?.removeEventListener('change', this.updateSliceNames)
   },
 }
 </script>
