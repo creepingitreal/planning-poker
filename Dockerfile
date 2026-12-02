@@ -1,5 +1,5 @@
 # Build Frontend
-FROM node:18-alpine AS build-client
+FROM node:22-alpine AS build-client
 WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev
@@ -13,7 +13,7 @@ COPY shared/ /app/shared/
 RUN npm run build
 
 # Run the server and serve built frontend
-FROM node:18-alpine
+FROM node:22-alpine
 WORKDIR /app
 COPY package*.json ./
 RUN npm install --omit=dev

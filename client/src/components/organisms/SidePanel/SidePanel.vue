@@ -1,7 +1,11 @@
 <template>
   <div class="side-panel-wrapper">
     <Transition name="side-panel-backdrop">
-      <div class="side-panel-backdrop" v-if="showPanel" @click="closePanel"></div>
+      <div
+        class="side-panel-backdrop"
+        v-if="showPanel"
+        @click="closePanel"
+      ></div>
     </Transition>
     <aside
       class="side-panel"

@@ -108,7 +108,9 @@ describe('RetroBoard', () => {
       },
     })
 
-    expect(firstRow(wrapper).find('.retro-card-placeholder').exists()).toBe(true)
+    expect(firstRow(wrapper).find('.retro-card-placeholder').exists()).toBe(
+      true,
+    )
     expect(firstRow(wrapper).find('.card-text').exists()).toBe(false)
 
     await clickRowTool(wrapper, 'Edit card')
@@ -140,8 +142,12 @@ describe('RetroBoard', () => {
     const editingPencil = firstRow(wrapper).get('[aria-label="Editing card"]')
     expect(editingPencil.classes()).toContain('is-editing')
     expect(editingPencil.attributes('title')).toBe('Being edited')
-    expect(firstRow(wrapper).find('[aria-label="Edit card"]').exists()).toBe(false)
-    expect(firstRow(wrapper).find('[aria-label="Delete card"]').exists()).toBe(true)
+    expect(firstRow(wrapper).find('[aria-label="Edit card"]').exists()).toBe(
+      false,
+    )
+    expect(firstRow(wrapper).find('[aria-label="Delete card"]').exists()).toBe(
+      true,
+    )
 
     await input.setValue('   ')
     await form.get('[aria-label="Save card"]').trigger('click')
@@ -157,7 +163,9 @@ describe('RetroBoard', () => {
     })
     expect(wrapper.find('.card-overlay').exists()).toBe(false)
     expect(firstRow(wrapper).find('.is-editing').exists()).toBe(false)
-    expect(firstRow(wrapper).get('.card-text').text()).toBe('Good collaboration')
+    expect(firstRow(wrapper).get('.card-text').text()).toBe(
+      'Good collaboration',
+    )
 
     await clickRowTool(wrapper, 'Edit card')
     await wrapper.get('.edit-card-form textarea').setValue('Via button')
@@ -182,7 +190,9 @@ describe('RetroBoard', () => {
     expect(wrapper.get('.edit-card-form textarea').element.value).toBe(
       'Good collaboration',
     )
-    await wrapper.get('.edit-card-form textarea').trigger('keydown', { key: 'Escape' })
+    await wrapper
+      .get('.edit-card-form textarea')
+      .trigger('keydown', { key: 'Escape' })
     expect(wrapper.find('.card-overlay').exists()).toBe(false)
     expect(socket.emit).not.toHaveBeenCalled()
   })
@@ -199,7 +209,9 @@ describe('RetroBoard', () => {
     )
     await wrapper.get('[data-testid="card-overlay-backdrop"]').trigger('click')
     await wrapper.get('.add-card-toggle').trigger('click')
-    expect(wrapper.get('.add-card-form textarea').element.value).toBe('Draft idea')
+    expect(wrapper.get('.add-card-form textarea').element.value).toBe(
+      'Draft idea',
+    )
   })
 
   it('requests deletion without removing a card before the server update', async () => {
@@ -211,7 +223,9 @@ describe('RetroBoard', () => {
       roomId: 'room-one',
       cardId: 'card-one',
     })
-    expect(firstRow(wrapper).get('.card-text').text()).toBe('Good collaboration')
+    expect(firstRow(wrapper).get('.card-text').text()).toBe(
+      'Good collaboration',
+    )
   })
 
   it('closes the edit form when the card is removed from the board', async () => {
@@ -219,7 +233,11 @@ describe('RetroBoard', () => {
 
     await clickRowTool(wrapper, 'Edit card')
     await wrapper.setProps({
-      board: { columns: [{ id: 'well', title: 'Went Well' }], cards: [], revealed: false },
+      board: {
+        columns: [{ id: 'well', title: 'Went Well' }],
+        cards: [],
+        revealed: false,
+      },
     })
     await wrapper.vm.$nextTick()
     expect(wrapper.find('.card-overlay').exists()).toBe(false)
@@ -270,15 +288,21 @@ describe('RetroBoard', () => {
     const wrapper = mountBoard()
 
     await wrapper.findAll('.add-card-toggle')[1].trigger('click')
-    expect(wrapper.findAll('.retro-column')[1].find('.add-card-form').exists()).toBe(true)
+    expect(
+      wrapper.findAll('.retro-column')[1].find('.add-card-form').exists(),
+    ).toBe(true)
     await wrapper.get('.add-card-form textarea').setValue('Draft idea')
     await wrapper.get('[data-testid="card-overlay-backdrop"]').trigger('click')
     expect(wrapper.find('.add-card-form').exists()).toBe(false)
     expect(socket.emit).not.toHaveBeenCalled()
 
     await wrapper.findAll('.add-card-toggle')[1].trigger('click')
-    expect(wrapper.get('.add-card-form textarea').element.value).toBe('Draft idea')
-    await wrapper.get('.add-card-form textarea').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.get('.add-card-form textarea').element.value).toBe(
+      'Draft idea',
+    )
+    await wrapper
+      .get('.add-card-form textarea')
+      .trigger('keydown', { key: 'Escape' })
     expect(wrapper.find('.add-card-form').exists()).toBe(false)
   })
 
@@ -378,12 +402,18 @@ describe('RetroBoard', () => {
     const dialog = document.querySelector('dialog')
     expect(dialog.open).toBe(true)
     expect(dialog.querySelector('h2').textContent).toBe('Clear board?')
-    expect(socket.emit).not.toHaveBeenCalledWith('clearBoard', expect.anything())
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'clearBoard',
+      expect.anything(),
+    )
 
     dialog.querySelector('button').click()
     await wrapper.vm.$nextTick()
     expect(dialog.open).toBe(false)
-    expect(socket.emit).not.toHaveBeenCalledWith('clearBoard', expect.anything())
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'clearBoard',
+      expect.anything(),
+    )
 
     await wrapper.get('.button-section .accent').trigger('click')
     dialog.querySelector('.message-modal-confirm').click()
