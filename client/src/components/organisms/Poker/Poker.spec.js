@@ -1,12 +1,11 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import socket from '../../../../socket.js'
-import { receiveSocketEvent } from '../../../test/helpers.js'
 import Poker from './Poker.vue'
 
-const mountPoker = (players = {}) =>
+const mountPoker = (players = {}, props = {}) =>
   mount(Poker, {
-    props: { players, room: { roomId: 'room-one' } },
+    props: { players, room: { roomId: 'room-one' }, ...props },
   })
 
 describe('Poker', () => {
@@ -75,7 +74,7 @@ describe('Poker', () => {
     expect(option.classes()).toContain('selected')
   })
 
-  it('reveals server votes only after the visibility broadcast', async () => {
+  it('reveals votes only when the server says the round is revealed', async () => {
     const wrapper = mountPoker({
       alex: { user: 'Alex', vote: 3, color: '#123456' },
     })
@@ -83,9 +82,24 @@ describe('Poker', () => {
     expect(wrapper.get('.vote').text()).toBe('')
     expect(wrapper.get('.reveal-btn').element.disabled).toBe(false)
     await wrapper.get('.reveal-btn').trigger('click')
+    expect(socket.emit).toHaveBeenLastCalledWith('revealVotes', {
+      roomId: 'room-one',
+      visibility: true,
+    })
     expect(wrapper.get('.vote').text()).toBe('')
-    await receiveSocketEvent('toggleVisibility', true)
+
+    await wrapper.setProps({ revealed: true })
     expect(wrapper.get('.vote').text()).toBe('3')
+    expect(wrapper.get('.reveal-btn').text()).toBe('Hide Votes')
+  })
+
+  it('shows a revealed round straight away to late joiners', () => {
+    const wrapper = mountPoker(
+      { alex: { user: 'Alex', vote: 5, color: '#123456' } },
+      { revealed: true },
+    )
+
+    expect(wrapper.get('.vote').text()).toBe('5')
   })
 
   it('asks for confirmation before clearing votes', async () => {
@@ -112,23 +126,26 @@ describe('Poker', () => {
     })
   })
 
-  it('clears the local selection when the server resets votes', async () => {
-    const wrapper = mountPoker()
-    await wrapper.get('.vote-option').trigger('click')
+  it("restores the player's own vote from the server after a refresh", () => {
+    const wrapper = mountPoker({
+      'test-socket': { user: 'Alex', vote: 13, color: '#123456' },
+    })
 
-    await receiveSocketEvent('clearVotes')
-
-    expect(wrapper.find('.vote-option.selected').exists()).toBe(false)
+    expect(wrapper.get('.vote-option.selected').text()).toBe('13')
   })
 
-  it('removes its exact socket listeners when unmounted', () => {
-    const wrapper = mountPoker()
-    const listeners = [...socket.on.mock.calls]
+  it('clears the local selection when the server resets votes', async () => {
+    const wrapper = mountPoker({
+      'test-socket': { user: 'Alex', vote: 8, color: '#123456' },
+    })
+    expect(wrapper.find('.vote-option.selected').exists()).toBe(true)
 
-    wrapper.unmount()
+    await wrapper.setProps({
+      players: {
+        'test-socket': { user: 'Alex', vote: null, color: '#123456' },
+      },
+    })
 
-    for (const [event, handler] of listeners) {
-      expect(socket.off).toHaveBeenCalledWith(event, handler)
-    }
+    expect(wrapper.find('.vote-option.selected').exists()).toBe(false)
   })
 })
