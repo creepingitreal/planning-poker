@@ -1,5 +1,10 @@
 # Planning Poker
 
+[![CI](https://github.com/creepingitreal/planning-poker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/creepingitreal/planning-poker/actions/workflows/ci.yml)
+![Node 22](https://img.shields.io/badge/node-22-339933?logo=node.js&logoColor=white)
+![Vue 3](https://img.shields.io/badge/vue-3-4FC08D?logo=vue.js&logoColor=white)
+![Coverage gate 80%](https://img.shields.io/badge/coverage%20gate-80%25-brightgreen)
+
 A real-time planning poker application for agile teams to estimate work collaboratively. Built with Vue 3 on the frontend and a Node.js/Socket.IO server on the backend.
 
 ---
