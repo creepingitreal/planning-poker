@@ -13,3 +13,37 @@
     max-width: 2000px;
   }
 }
+
+/* The room fades in once the join completes instead of popping in after a
+   blank frame. */
+.room-fade-enter-active {
+  transition: opacity var(--motion-duration) var(--motion-ease);
+}
+
+.room-fade-enter-from {
+  opacity: 0;
+}
+
+/* Only the incoming tool animates: the outgoing one hides immediately so two
+   tools never share the layout mid-switch. */
+.tool-fade-enter-active {
+  transition:
+    opacity var(--motion-duration) var(--motion-ease),
+    transform var(--motion-duration) var(--motion-ease);
+}
+
+.tool-fade-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-fade-enter-active,
+  .tool-fade-enter-active {
+    transition: opacity var(--motion-duration-fast) linear;
+  }
+
+  .tool-fade-enter-from {
+    transform: none;
+  }
+}

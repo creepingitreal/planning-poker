@@ -27,7 +27,8 @@ describe('App', () => {
       roomName: 'Team',
       isRoomRoute: false,
     })
-    expect(wrapper.get('.nav-bar + main').exists()).toBe(true)
+    expect(wrapper.find('.app-frame-content .nav-bar').exists()).toBe(true)
+    expect(wrapper.find('.app-frame-content > main').exists()).toBe(true)
   })
 
   it('links back to the dashboard from the side panel', async () => {

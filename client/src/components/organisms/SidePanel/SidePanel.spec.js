@@ -215,7 +215,7 @@ describe('SidePanel', () => {
         )
       }
 
-      expect(['dashboard', 'tools', 'users', 'info'].filter(isActive)).toEqual([
+      expect(['dashboard', 'tools', 'users'].filter(isActive)).toEqual([
         activeSection,
       ])
     },

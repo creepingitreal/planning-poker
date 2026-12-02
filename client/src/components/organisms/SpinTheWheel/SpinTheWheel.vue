@@ -1,5 +1,12 @@
 <template>
   <section class="wheel-tool">
+    <div class="wheel-winner" aria-live="polite">
+      <Transition name="wheel-winner">
+        <p v-if="winnerResult" class="wheel-winner-badge">
+          {{ winnerResult.text }} wins!
+        </p>
+      </Transition>
+    </div>
     <VueWheelSpinner
       ref="spinner"
       :slices="slices"
@@ -53,7 +60,9 @@ export default {
       sliceTextPosition: 'edge',
       isSpinning: false,
       defaultWinner: 0,
-      cursorAngle: 0,
+      // The centre arrow points straight down (canvas angles run clockwise
+      // from the right).
+      cursorAngle: 90,
       cursorPosition: 'edge',
       cursorDistance: 0,
       silentSounds: {
@@ -61,6 +70,9 @@ export default {
         won: null,
       },
       resizeObserver: null,
+      // Names don't fit in narrow slices, so small screens show colours only.
+      showSliceNames: true,
+      sliceNameQuery: null,
     }
   },
   computed: {
@@ -87,7 +99,7 @@ export default {
     slices() {
       return this.participantNames.map((name) => ({
         color: this.participantColors[name],
-        text: name,
+        text: this.showSliceNames ? name : '',
         textColor: getContrastingTextColour(this.participantColors[name]),
       }))
     },
@@ -97,22 +109,44 @@ export default {
   },
   methods: {
     handleSpinButtonClick() {
-      this.$refs.spinner.spinWheel(this.safeWinnerIndex)
+      this.spinFor(Math.floor(Math.random() * this.slices.length))
     },
     spinFor(index) {
       this.defaultWinner = index
-      this.$refs.spinner.spinWheel(index)
+      this.$refs.spinner.spinWheel(this.safeWinnerIndex)
     },
     onSpinStart() {
       this.winnerResult = null
       this.isSpinning = true
     },
-    onSpinEnd(winnerIndex) {
+    onSpinEnd(reportedIndex) {
       this.isSpinning = false
-      this.winnerResult = this.slices[winnerIndex]
+      const index = this.getLandedSliceIndex() ?? reportedIndex
+      const name = this.participantNames[index]
+      this.winnerResult = name ? { text: name } : null
+    },
+    // The spinner always reports the index it was asked for, and its landing
+    // maths drifts after the first spin, so read the slice that actually
+    // stopped under the arrow from the canvas rotation.
+    getLandedSliceIndex() {
+      const canvas = this.$refs.spinner?.$el?.querySelector?.('canvas')
+      const match = canvas?.style.transform.match(/(-?[\d.]+)deg/)
+      const count = this.participantNames.length
+      if (!match || !count) return null
+      const pointerOnWheel =
+        (((this.cursorAngle - Number(match[1])) % 360) + 360) % 360
+      return Math.floor(pointerOnWheel / (360 / count)) % count
+    },
+    updateSliceNames(event) {
+      this.showSliceNames = event.matches
     },
   },
   mounted() {
+    this.sliceNameQuery = window.matchMedia?.('(min-width: 640px)') ?? null
+    if (this.sliceNameQuery) {
+      this.showSliceNames = this.sliceNameQuery.matches
+      this.sliceNameQuery.addEventListener('change', this.updateSliceNames)
+    }
     const styles = getComputedStyle(this.$el)
     const font =
       styles.getPropertyValue('--font-wheel').trim() ||
@@ -129,6 +163,7 @@ export default {
   },
   beforeUnmount() {
     this.resizeObserver?.disconnect()
+    this.sliceNameQuery?.removeEventListener('change', this.updateSliceNames)
   },
 }
 </script>

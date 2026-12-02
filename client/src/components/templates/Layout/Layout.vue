@@ -1,25 +1,33 @@
 <template>
   <div>
-    <SidePanel
-      v-if="inSession"
-      :players="roomPlayers"
-      :allow-manual="activeTool === 'wheel'"
-      :manual-names-arr="wheelManualNames"
-      :active-tool="selectedTool"
-      @update:manual-names-arr="updateWheelManualNames"
-      @select-tool="selectTool"
-    />
+    <Transition name="chrome-fade">
+      <SidePanel
+        v-if="inSession"
+        :players="roomPlayers"
+        :allow-manual="activeTool === 'wheel'"
+        :manual-names-arr="wheelManualNames"
+        :active-tool="selectedTool"
+        @update:manual-names-arr="updateWheelManualNames"
+        @select-tool="selectTool"
+      />
+    </Transition>
     <div class="app-frame">
       <div class="app-frame-content">
-        <NavBar
-          v-if="inSession"
-          :room-id="currentRoom.roomId"
-          :room-name="currentRoom.roomName"
-          :active-tool="activeTool"
-          :is-room-route="isRoomRoute"
-        />
+        <Transition name="chrome-fade">
+          <NavBar
+            v-if="inSession"
+            :room-id="currentRoom.roomId"
+            :room-name="currentRoom.roomName"
+            :active-tool="activeTool"
+            :is-room-route="isRoomRoute"
+          />
+        </Transition>
         <main>
-          <RouterView />
+          <RouterView v-slot="{ Component }">
+            <Transition name="page" mode="out-in">
+              <component :is="Component" />
+            </Transition>
+          </RouterView>
         </main>
       </div>
     </div>

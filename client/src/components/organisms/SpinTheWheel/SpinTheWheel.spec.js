@@ -21,7 +21,7 @@ vi.mock('vue-wheel-spinner', () => ({
     props: ['slices', 'winnerIndex', 'sounds', 'sliceFontStyle'],
     emits: ['spin-start', 'spin-end'],
     methods: spinnerApi,
-    template: '<div class="wheel-spinner"><slot /></div>',
+    template: '<div class="wheel-spinner"><canvas /><slot /></div>',
   },
 }))
 
@@ -191,9 +191,27 @@ describe('SpinTheWheel', () => {
     expect(
       wrapper.getComponent({ name: 'VueWheelSpinner' }).props('winnerIndex'),
     ).toBe(1)
-    await wrapper.get('.spin-button').trigger('click')
+    wrapper.vm.spinFor(20)
     expect(spinnerApi.spinWheel).toHaveBeenCalledWith(1)
   })
+
+  it.each([
+    [0, 0],
+    [0.5, 1],
+    [0.99, 2],
+  ])(
+    'aims each spin at a random slice (Math.random %s → slice %s)',
+    async (random, index) => {
+      const wrapper = mount(SpinTheWheel, {
+        props: { manualNames: ['Alex', 'Sam', 'Jo'] },
+      })
+      // Stubbed after mounting so colour allocation keeps real randomness.
+      vi.spyOn(Math, 'random').mockReturnValue(random)
+
+      await wrapper.get('.spin-button').trigger('click')
+      expect(spinnerApi.spinWheel).toHaveBeenCalledWith(index)
+    },
+  )
 
   it('prevents additional spins during animation and records the reported winner', async () => {
     const wrapper = mount(SpinTheWheel, {
@@ -213,6 +231,102 @@ describe('SpinTheWheel', () => {
     await nextTick()
     expect(wrapper.vm.winnerResult.text).toBe('Sam')
     expect(wrapper.get('.spin-button').element.disabled).toBe(false)
+  })
+
+  it('announces the winner above the wheel until the next spin', async () => {
+    const wrapper = mount(SpinTheWheel, {
+      props: {
+        players: { sam: { user: 'Sam', color: '#123456' } },
+        manualNames: ['Alex'],
+      },
+    })
+    const spinner = wrapper.getComponent({ name: 'VueWheelSpinner' })
+    const region = wrapper.get('.wheel-winner')
+
+    expect(region.attributes('aria-live')).toBe('polite')
+    expect(wrapper.find('.wheel-winner-badge').exists()).toBe(false)
+
+    spinner.vm.$emit('spin-end', 0)
+    await nextTick()
+    const badge = wrapper.get('.wheel-winner-badge')
+    expect(badge.text()).toBe('Sam wins!')
+    // Brand colours come from the stylesheet, not the participant colour.
+    expect(badge.attributes('style')).toBeUndefined()
+
+    spinner.vm.$emit('spin-start')
+    await nextTick()
+    expect(wrapper.find('.wheel-winner-badge').exists()).toBe(false)
+  })
+
+  it.each([
+    // Four slices of 90°. The arrow points down (90°), so with no rotation
+    // it sits over slice 1; rotating the wheel moves other slices under it.
+    ['rotate3d(0, 0, 1, 0deg)', 'Sam'],
+    ['rotate3d(0, 0, 1, 45deg)', 'Alex'],
+    ['rotate3d(0, 0, 1, 135deg)', 'Kim'],
+    ['rotate3d(0, 0, 1, 225deg)', 'Jo'],
+    ['rotate3d(0, 0, 1, -100deg)', 'Jo'],
+  ])(
+    'announces the slice the wheel stopped on at %s, not the reported index',
+    async (transform, winner) => {
+      const wrapper = mount(SpinTheWheel, {
+        props: { manualNames: ['Alex', 'Sam', 'Jo', 'Kim'] },
+      })
+      const spinner = wrapper.getComponent({ name: 'VueWheelSpinner' })
+      spinner.get('canvas').element.style.transform = transform
+
+      spinner.vm.$emit('spin-end', 0)
+      await nextTick()
+      expect(wrapper.get('.wheel-winner-badge').text()).toBe(`${winner} wins!`)
+    },
+  )
+
+  it('announces nothing when the reported winner is out of range', async () => {
+    const wrapper = mount(SpinTheWheel, { props: { manualNames: ['Alex'] } })
+
+    wrapper.getComponent({ name: 'VueWheelSpinner' }).vm.$emit('spin-end', 5)
+    await nextTick()
+    expect(wrapper.vm.winnerResult).toBeNull()
+    expect(wrapper.find('.wheel-winner-badge').exists()).toBe(false)
+  })
+
+  it('hides slice names on small screens and follows screen size changes', async () => {
+    const query = {
+      matches: false,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => query),
+    )
+    const wrapper = mount(SpinTheWheel, {
+      props: { manualNames: ['Alex', 'Sam'] },
+    })
+    await nextTick()
+    const sliceTexts = () =>
+      wrapper
+        .getComponent({ name: 'VueWheelSpinner' })
+        .props('slices')
+        .map((slice) => slice.text)
+
+    expect(window.matchMedia).toHaveBeenCalledWith('(min-width: 640px)')
+    expect(sliceTexts()).toEqual(['', ''])
+
+    const [, onChange] = query.addEventListener.mock.calls[0]
+    onChange({ matches: true })
+    await nextTick()
+    expect(sliceTexts()).toEqual(['Alex', 'Sam'])
+
+    wrapper.getComponent({ name: 'VueWheelSpinner' }).vm.$emit('spin-end', 1)
+    onChange({ matches: false })
+    await nextTick()
+    expect(sliceTexts()).toEqual(['', ''])
+    expect(wrapper.get('.wheel-winner-badge').text()).toBe('Sam wins!')
+
+    wrapper.unmount()
+    expect(query.removeEventListener).toHaveBeenCalledWith('change', onChange)
+    vi.unstubAllGlobals()
   })
 
   it('redraws only at a positive width and disconnects its observer on unmount', () => {

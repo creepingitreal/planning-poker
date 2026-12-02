@@ -1,33 +1,41 @@
 <template>
   <section>
-    <section
-      v-if="joined"
-      class="room"
-      :class="{ retro: activeTool === 'retro' }"
-    >
-      <RetroBoard
-        v-show="activeTool === 'retro'"
-        class="full-width-section"
-        :room="room"
-        :players="players"
-        :board="board"
-        :timer="timer"
-        @start-timer="startTimer"
-        @pause-timer="pauseTimer"
-        @reset-timer="resetTimer"
-        @set-timer="setTimer"
-      />
-      <GameBoard
-        v-show="activeTool === 'poker'"
-        :room="room"
-        :players="players"
-      />
-      <SpinTheWheel
-        v-show="activeTool === 'wheel'"
-        :players="players"
-        :manual-names="wheelManualNames"
-      />
-    </section>
+    <Transition name="room-fade">
+      <section
+        v-if="joined"
+        class="room"
+        :class="{ retro: activeTool === 'retro' }"
+      >
+        <Transition name="tool-fade">
+          <RetroBoard
+            v-show="activeTool === 'retro'"
+            class="full-width-section"
+            :room="room"
+            :players="players"
+            :board="board"
+            :timer="timer"
+            @start-timer="startTimer"
+            @pause-timer="pauseTimer"
+            @reset-timer="resetTimer"
+            @set-timer="setTimer"
+          />
+        </Transition>
+        <Transition name="tool-fade">
+          <GameBoard
+            v-show="activeTool === 'poker'"
+            :room="room"
+            :players="players"
+          />
+        </Transition>
+        <Transition name="tool-fade">
+          <SpinTheWheel
+            v-show="activeTool === 'wheel'"
+            :players="players"
+            :manual-names="wheelManualNames"
+          />
+        </Transition>
+      </section>
+    </Transition>
   </section>
 </template>
 

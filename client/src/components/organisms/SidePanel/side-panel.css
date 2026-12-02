@@ -100,8 +100,10 @@
   top: 0;
   bottom: 0;
   left: 0;
-  width: 100px;
-  padding: 10px;
+  /* Narrower on mobile when closed. The width shrinks with the padding so the
+     inner width stays 78px and the icons stay centred. */
+  width: 88px;
+  padding: 10px 4px;
   border-radius: var(--radius-panel);
   margin: 5px;
   box-sizing: border-box;
@@ -112,10 +114,18 @@
   border: 1px solid var(--color-overlay);
   color: var(--color-text);
   box-shadow: var(--shadow-panel);
-  transition: width var(--side-panel-duration) var(--side-panel-ease)
-    var(--side-panel-fade-out);
+  transition:
+    width var(--side-panel-duration) var(--side-panel-ease)
+      var(--side-panel-fade-out),
+    padding var(--side-panel-duration) var(--side-panel-ease)
+      var(--side-panel-fade-out);
   will-change: width;
   z-index: 20;
+
+  @media screen and (min-width: 640px) {
+    width: 100px;
+    padding: 10px;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     transition: none;
@@ -207,11 +217,19 @@
     flex: 1 1 auto;
     min-height: 0;
     width: 100%;
-    font-size: 0.875rem;
+    font-size: 0.8125rem;
+    /* Last resort for very short screens, once the users list can't shrink
+       any further. */
+    overflow-x: hidden;
+    overflow-y: auto;
+
+    @media screen and (min-width: 640px) {
+      font-size: 0.875rem;
+    }
   }
 
   .content-item {
-    padding: 20px 0;
+    padding: 12px 0;
     display: flex;
     flex-direction: column;
     flex: 0 0 auto;
@@ -256,7 +274,7 @@
     /* Left padding centres the 20px icon in the collapsed panel (78px inner
        width) and keeps it in the same spot when the panel opens. */
     .content-title {
-      padding: 10px 10px 10px 29px;
+      padding: 8px 10px 8px 29px;
       width: 100%;
       box-sizing: border-box;
       display: flex;
@@ -266,9 +284,13 @@
       cursor: pointer;
 
       .title {
-        font-size: 1rem;
+        font-size: 0.875rem;
         text-transform: uppercase;
         white-space: nowrap;
+
+        @media screen and (min-width: 640px) {
+          font-size: 1rem;
+        }
       }
 
       /* Every icon gets the same square slot: narrow icons (e.g. tools, users)
@@ -280,6 +302,10 @@
         height: 20px;
         overflow: visible;
       }
+
+      @media screen and (min-width: 640px) {
+        padding-block: 10px;
+      }
     }
 
     /* Laid out at the open width from the start so it doesn't rewrap while
@@ -287,21 +313,56 @@
     .content-body {
       width: calc(var(--side-panel-open-width) - 22px);
       box-sizing: border-box;
+
+      /* Once settled, it also gives way to the fallback scrollbar. */
+      &:not(.side-panel-expand-enter-active, .side-panel-expand-leave-active) {
+        max-width: 100%;
+      }
     }
 
-    /* Only the users list scrolls, so the panel itself never does. */
+    /* Every level down to the users list is a shrinkable flex column, so the
+       list scrolls once the section reaches the panel's bottom edge or pushes
+       the sections below it there. Short lists never shrink. Longer ones stop
+       at roughly the title, three rows and the add form, after which the
+       panel content scrolls instead. */
     &.users {
-      flex: 0 1 auto;
+      flex: 0 0 auto;
       min-height: 0;
 
-      > * {
+      &:has(.users-list > :nth-child(4)) {
+        flex-shrink: 1;
+        min-height: 220px;
+
+        @media screen and (min-width: 640px) {
+          min-height: 240px;
+        }
+      }
+
+      > .content-title {
         flex-shrink: 0;
       }
 
-      .users-list {
-        flex-shrink: 1;
+      .content-body,
+      .users-panel {
+        display: flex;
+        flex-direction: column;
+        flex: 0 1 auto;
         min-height: 0;
+      }
+
+      /* Its scrollbar sits in the gutter beside the rows, inside the panel's
+         own scrollbar gutter. */
+      .users-list {
+        flex: 0 1 auto;
+        min-height: 0;
+        width: calc(100% + 5px);
+        margin-right: -5px;
+        padding-right: 5px;
         overflow-y: auto;
+      }
+
+      .add-user-form {
+        flex-shrink: 0;
       }
     }
 
@@ -313,10 +374,15 @@
         color: var(--color-text-muted);
       }
     }
+
+    @media screen and (min-width: 640px) {
+      padding-block: 20px;
+    }
   }
 
   &.open {
     width: var(--side-panel-open-width);
+    padding: 10px;
     transition-delay: 0ms;
 
     .side-panel-header .logo {
@@ -327,6 +393,14 @@
 
     .side-panel-content .content-item .content-title {
       cursor: unset;
+    }
+
+    /* Pushes the scroll area into the panel's right padding so its scrollbar
+       sits beside the content rather than over it. */
+    .side-panel-content {
+      width: calc(100% + 8px);
+      margin-right: -8px;
+      padding-right: 8px;
     }
   }
 }
