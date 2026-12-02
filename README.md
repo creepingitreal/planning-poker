@@ -99,15 +99,15 @@ Run only the server in Docker (the client is served locally via Vite):
 docker-compose up --build
 ```
 
-The server will be available at \`http://localhost:8000\`.
+The server will be available at `http://localhost:8000`.
 
 ---
 
 ## Environment Variables
 
-| Variable            | Location | Default                   | Description                                   |
-| ------------------- | -------- | ------------------------- | --------------------------------------------- |
-| \`PUBLIC_BASE_URL\` | server   | \`http://localhost:5173\` | Base URL used to generate session share links |
+| Variable          | Location | Default                 | Description                                   |
+| ----------------- | -------- | ----------------------- | --------------------------------------------- |
+| `PUBLIC_BASE_URL` | server   | `http://localhost:5173` | Base URL used to generate session share links |
 
 ---
 
@@ -144,15 +144,15 @@ Suggested first pass sequence:
 
 ## Socket Events
 
-| Event                | Direction       | Description                                                              |
-| -------------------- | --------------- | ------------------------------------------------------------------------ |
-| \`createRoom\`       | Client → Server | Create a new room (the server generates the room ID)                     |
-| \`joinRoom\`         | Client → Server | Join by ID (invite link) or by name; send \`sessionToken\` to rejoin      |
-| \`getRoomName\`      | Client → Server | Resolve a room name from its ID                                          |
-| \`castVote\`         | Client → Server | Submit a vote (must be a card from \`shared/voteDeck.mjs\`)              |
-| \`revealVotes\`      | Client → Server | Show or hide votes for all players                                       |
-| \`clearVotes\`       | Client → Server | Reset all votes in a room and hide them                                  |
-| \`roomJoined\`       | Server → Client | Confirms the join with \`roomId\`, \`roomName\` and a private \`sessionToken\` |
-| \`updateRoom\`       | Server → Client | Broadcasts players, votes, host and whether votes are \`revealed\`       |
-| \`roomNameResolved\` | Server → Client | Returns the room name for a given ID                                     |
-| \`roomError\`        | Server → Client | Reports a room-level error                                               |
+| Event              | Direction       | Description                                                              |
+| ------------------ | --------------- | ------------------------------------------------------------------------ |
+| `createRoom`       | Client → Server | Create a new room (the server generates the room ID)                     |
+| `joinRoom`         | Client → Server | Join by ID (invite link) or by name; send `sessionToken` to rejoin       |
+| `getRoomName`      | Client → Server | Resolve a room name from its ID                                          |
+| `castVote`         | Client → Server | Submit a vote (must be a card from `shared/voteDeck.mjs`)                |
+| `revealVotes`      | Client → Server | Show or hide votes for all players                                       |
+| `clearVotes`       | Client → Server | Reset all votes in a room and hide them                                  |
+| `roomJoined`       | Server → Client | Confirms the join with `roomId`, `roomName` and a private `sessionToken` |
+| `updateRoom`       | Server → Client | Broadcasts players, votes, host and whether votes are `revealed`         |
+| `roomNameResolved` | Server → Client | Returns the room name for a given ID                                     |
+| `roomError`        | Server → Client | Reports a room-level error                                               |
