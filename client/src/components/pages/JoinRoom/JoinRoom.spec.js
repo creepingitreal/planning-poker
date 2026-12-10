@@ -214,6 +214,21 @@ describe('JoinRoom', () => {
     expect(wrapper.get('h1').text()).toBe('Join or start a session')
   })
 
+  it('associates labels with the session and participant name inputs', async () => {
+    const { wrapper } = await mountJoin()
+
+    expect(wrapper.get('label[for="session-name"]').text()).toBe('Session name')
+    expect(wrapper.get('#session-name').attributes('placeholder')).toBe(
+      'Sprint Name',
+    )
+    expect(wrapper.get('label[for="participant-name"]').text()).toBe(
+      'Your name *',
+    )
+    expect(wrapper.get('#participant-name').attributes('placeholder')).toBe(
+      'Username *',
+    )
+  })
+
   it('drops a missing invite and stays on the root route', async () => {
     const { wrapper, router } = await mountJoin({ inviteRoomId: 'room-one' })
 
