@@ -5,7 +5,9 @@
 ![Vue 3](https://img.shields.io/badge/vue-3-4FC08D?logo=vue.js&logoColor=white)
 ![Coverage gate 80%](https://img.shields.io/badge/coverage%20gate-80%25-brightgreen)
 
-A real-time planning poker application for agile teams to estimate work collaboratively. Built with Vue 3 on the frontend and a Node.js/Socket.IO server on the backend.
+A real-time collaboration app for agile teams, with Planning Poker, Retro Board,
+and Spin the Wheel tools. Built with Vue 3 on the frontend and a Node.js/Socket.IO
+server on the backend.
 
 ---
 
@@ -19,6 +21,9 @@ A real-time planning poker application for agile teams to estimate work collabor
 - **Reveal / hide votes** – Reveal all votes simultaneously to avoid anchoring bias, then hide them again.
 - **Clear votes** – Reset all votes to begin a new round.
 - **Session persistence** – Your session is saved for 24 hours so you can rejoin a session after a page refresh.
+- **Collaborative retrospectives** – Share a live retro board, reveal cards together, and use the built-in timer.
+- **Flexible retro boards** – Add up to 10 boards, or delete a board after confirmation; deleting a board also deletes its cards.
+- **Responsive retro layout** – Boards use three columns per row on wide screens, fewer columns on smaller screens, and scroll when they exceed the available rows.
 
 ---
 
@@ -47,7 +52,10 @@ planning-poker/
 │   │   │   └── pages/         # JoinRoom, Dashboard, Room (route components)
 │   │   ├── router/            # Vue Router configuration
 │   │   └── js/                # Client modules: Socket.IO instance, room state, name generator
+├── shared/                    # Modules shared by the client and server
 └── server/
+    ├── retro.js               # Retro board and timer Socket.IO handlers
+    ├── retroBoard.js          # Retro board and timer logic
     └── server.js              # Express + Socket.IO server
 ```
 
@@ -123,6 +131,18 @@ The server will be available at `http://localhost:8000`.
 4. **Reveal** – Click **Reveal Votes** to show all votes simultaneously.
 5. **Next round** – Click **Clear Votes** to reset and start a new round.
 
+### Retro Board
+
+Open the Retro tool in a room to collaborate on the default **Went Well**,
+**To Improve**, and **Action Items** boards. Use the small **Add board** button
+after the final board to add boards, up to 10 total. Delete a board with its
+delete button and confirm; the board and all its cards are removed. The final
+board can also be deleted, after which the empty state lets you add boards again.
+
+On screens at least 1024 px wide, boards are arranged three per row; the layout
+uses two per row from 640 px and one per row below 640 px. Two rows fit in the
+board area, with additional rows available by scrolling.
+
 ### Core Variables
 
 | Variable          | Service | Example (Local Dev)     | Example (Split Deployment) | Purpose                                                     |
@@ -160,3 +180,23 @@ Suggested first pass sequence:
 | `updateRoom`       | Server → Client | Each player's room view; others' votes are `'hidden'` until `revealed`   |
 | `roomNameResolved` | Server → Client | Returns the room name for a given ID                                     |
 | `roomError`        | Server → Client | Reports a room-level error                                               |
+
+### Retro Board and Timer Events
+
+| Event               | Direction       | Description                                                          |
+| ------------------- | --------------- | -------------------------------------------------------------------- |
+| `addCard`           | Client → Server | Add a card to a board                                                |
+| `editCard`          | Client → Server | Edit the participant's card                                          |
+| `deleteCard`        | Client → Server | Delete the participant's card                                        |
+| `likeCard`          | Client → Server | Add a like to a revealed card                                        |
+| `unlikeCard`        | Client → Server | Remove one of the participant's likes                                |
+| `updateColumnTitle` | Client → Server | Rename a board                                                       |
+| `addColumn`         | Client → Server | Add a board, up to the 10-board limit                                |
+| `deleteColumn`      | Client → Server | Delete a board and its cards                                         |
+| `revealCards`       | Client → Server | Reveal or hide retro cards                                           |
+| `clearBoard`        | Client → Server | Clear cards and restore the default boards                           |
+| `startTimer`        | Client → Server | Start the retro timer                                                |
+| `pauseTimer`        | Client → Server | Pause the retro timer                                                |
+| `resetTimer`        | Client → Server | Reset the retro timer, optionally setting a duration                 |
+| `updateBoard`       | Server → Client | Send the participant-specific retro board state after a board change |
+| `updateTimer`       | Server → Client | Send the current retro timer state                                   |
