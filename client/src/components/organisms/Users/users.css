@@ -1,3 +1,11 @@
+.users-panel {
+  .manual-name-error {
+    margin: 8px 0 0;
+    color: var(--color-danger);
+    font-size: 0.75rem;
+  }
+}
+
 .users-list {
   width: 100%;
   display: flex;

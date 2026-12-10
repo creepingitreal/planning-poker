@@ -46,6 +46,7 @@
         class="manual-user-input"
         placeholder="Add someone outside the session"
         aria-label="Add someone outside the session"
+        @input="clearDuplicateError"
       />
       <button
         type="submit"
@@ -55,6 +56,14 @@
         +
       </button>
     </form>
+    <p
+      v-if="duplicateError"
+      class="manual-name-error"
+      role="status"
+      aria-live="polite"
+    >
+      {{ duplicateError }}
+    </p>
   </div>
 </template>
 
@@ -85,6 +94,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'update:manualNames'])
 const newName = ref('')
+const duplicateError = ref('')
 
 const roomUsers = computed(() =>
   Object.entries(props.players).map(([id, player]) => ({
@@ -104,6 +114,8 @@ const manualColours = computed(() =>
 
 const addManualName = () => {
   const name = newName.value.trim()
+  if (!name) return
+
   const alreadyIncluded = [...roomUsers.value, ...props.manualNames].some(
     (participant) => {
       const participantName =
@@ -112,10 +124,18 @@ const addManualName = () => {
     },
   )
 
-  if (!name || alreadyIncluded) return
+  if (alreadyIncluded) {
+    duplicateError.value = `${name} is already on the list`
+    return
+  }
 
+  duplicateError.value = ''
   emit('update:manualNames', [...props.manualNames, name])
   newName.value = ''
+}
+
+const clearDuplicateError = () => {
+  duplicateError.value = ''
 }
 
 const removeManualName = (name) => {

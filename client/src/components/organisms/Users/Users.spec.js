@@ -58,8 +58,20 @@ describe('Users', () => {
     expect(wrapper.get('input').element.value).toBe('')
   })
 
-  it.each(['   ', ' alex ', 'GUEST'])(
-    'rejects blank or duplicate name %j',
+  it('rejects a blank manual name', async () => {
+    const wrapper = mount(Users, {
+      props: { allowManual: true },
+    })
+
+    await wrapper.get('input').setValue('   ')
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('update:manualNames')).toBeUndefined()
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  })
+
+  it.each([' alex ', 'GUEST'])(
+    'announces duplicate manual name %j and preserves the input',
     async (name) => {
       const wrapper = mount(Users, {
         props: {
@@ -73,6 +85,16 @@ describe('Users', () => {
       await wrapper.get('form').trigger('submit')
 
       expect(wrapper.emitted('update:manualNames')).toBeUndefined()
+      expect(wrapper.get('input').element.value).toBe(name)
+      expect(wrapper.get('[role="status"]').text()).toBe(
+        `${name.trim()} is already on the list`,
+      )
+      expect(wrapper.get('[role="status"]').attributes('aria-live')).toBe(
+        'polite',
+      )
+
+      await wrapper.get('input').setValue('New guest')
+      expect(wrapper.find('[role="status"]').exists()).toBe(false)
     },
   )
 

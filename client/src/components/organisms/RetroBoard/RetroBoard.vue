@@ -39,6 +39,7 @@
         <input
           class="column-title"
           :value="column.title"
+          maxlength="40"
           aria-label="Board title"
           @change="updateColumnTitle(column.id, $event.target.value)"
           @keydown.enter.prevent="$event.target.blur()"
@@ -123,6 +124,7 @@
             <textarea
               v-model="composerText"
               :ref="setComposerInput"
+              maxlength="500"
               placeholder="Write a card..."
               :aria-label="editingCard ? 'Card text' : 'New card text'"
               @input="fitTextInput"

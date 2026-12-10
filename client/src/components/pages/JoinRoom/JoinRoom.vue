@@ -11,20 +11,27 @@
           {{ roomId ? roomName || 'Join Session' : 'Join or start a session' }}
         </h1>
 
-        <input
-          v-if="!roomId"
-          v-model="roomNameInput"
-          placeholder="Sprint Name"
-          @keyup.enter="createRoom"
-        />
+        <div v-if="!roomId" class="join-field">
+          <label for="session-name">Session name</label>
+          <input
+            id="session-name"
+            v-model="roomNameInput"
+            placeholder="Sprint Name"
+            @keyup.enter="createRoom"
+          />
+        </div>
 
-        <input
-          v-model="name"
-          type="text"
-          placeholder="Username *"
-          autocomplete="given-name"
-          @keyup.enter="roomId ? joinRoom() : createRoom()"
-        />
+        <div class="join-field">
+          <label for="participant-name">Your name *</label>
+          <input
+            id="participant-name"
+            v-model="name"
+            type="text"
+            placeholder="Username *"
+            autocomplete="given-name"
+            @keyup.enter="roomId ? joinRoom() : createRoom()"
+          />
+        </div>
       </div>
 
       <div class="button-section">

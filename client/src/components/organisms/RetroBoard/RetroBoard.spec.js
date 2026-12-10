@@ -138,6 +138,7 @@ describe('RetroBoard', () => {
       'false',
     )
     expect(input.attributes('aria-label')).toBe('Card text')
+    expect(input.attributes('maxlength')).toBe('500')
     expect(input.element.value).toBe('Good collaboration')
     expect(document.activeElement).toBe(input.element)
     const editingPencil = firstRow(wrapper).get('[aria-label="Editing card"]')
@@ -428,6 +429,7 @@ describe('RetroBoard', () => {
   it('sends column title changes', async () => {
     const wrapper = mountBoard()
 
+    expect(wrapper.get('.column-title').attributes('maxlength')).toBe('40')
     await wrapper.get('.column-title').setValue('Successes')
 
     expect(socket.emit).toHaveBeenCalledWith('updateColumnTitle', {
@@ -435,6 +437,16 @@ describe('RetroBoard', () => {
       columnId: 'well',
       title: 'Successes',
     })
+  })
+
+  it('limits new card text to 500 characters', async () => {
+    const wrapper = mountBoard()
+
+    await wrapper.get('.add-card-toggle').trigger('click')
+
+    expect(wrapper.get('.add-card-form textarea').attributes('maxlength')).toBe(
+      '500',
+    )
   })
 
   it('passes the timer to RetroTimer and forwards its commands', async () => {
