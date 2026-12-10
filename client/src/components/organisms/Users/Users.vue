@@ -4,7 +4,7 @@
       <li v-for="player in roomUsers" :key="player.id" class="users-list-item">
         <span
           class="user-colour-dot"
-          :style="{ backgroundColor: participantColours[player.user] }"
+          :style="{ backgroundColor: player.color }"
         ></span>
         <span>{{ player.user }}{{ player.isCurrentUser ? ' (you)' : '' }}</span>
         <small>In session</small>
@@ -16,7 +16,7 @@
       >
         <span
           class="user-colour-dot"
-          :style="{ backgroundColor: participantColours[name] }"
+          :style="{ backgroundColor: manualColours[name] }"
         ></span>
         <span>{{ name }}</span>
         <button
@@ -61,7 +61,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import socket from '../../../js/socket.js'
-import { allocateRoomParticipantColours } from '../../../js/roomNav.js'
+import { allocateManualNameColours } from '../../../js/roomNav.js'
 import './users.css'
 
 const props = defineProps({
@@ -95,21 +95,12 @@ const roomUsers = computed(() =>
   })),
 )
 
-const participantColours = computed(() => {
-  const assignedColours = Object.fromEntries(
-    roomUsers.value
-      .filter((player) => player.user && player.color)
-      .map((player) => [player.user, player.color]),
-  )
-  const participantNames = [
-    ...new Set([
-      ...roomUsers.value.map((player) => player.user).filter(Boolean),
-      ...props.manualNames,
-    ]),
-  ]
-
-  return allocateRoomParticipantColours(participantNames, assignedColours)
-})
+const manualColours = computed(() =>
+  allocateManualNameColours(
+    props.manualNames,
+    roomUsers.value.map((player) => player.color),
+  ),
+)
 
 const addManualName = () => {
   const name = newName.value.trim()

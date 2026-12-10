@@ -8,6 +8,7 @@ import {
   settledEvent,
   startServer,
 } from './socketHarness.js'
+import { HIDDEN_VOTE } from '../shared/voteDeck.mjs'
 
 let harness
 
@@ -142,6 +143,32 @@ test('clearing votes resets every vote and hides the round', async () => {
   )
 })
 
+test('votes stay hidden on the wire until the round is revealed', async () => {
+  const host = await harness.connect()
+  const guest = await harness.connect()
+  const { roomId } = await createRoom(host)
+  await joinRoom(guest, { room: { roomId }, user: 'Sam' })
+  await settledEvent(host, 'updateRoom')
+
+  const hostView = settledEvent(host, 'updateRoom')
+  const guestView = settledEvent(guest, 'updateRoom')
+  host.emit('castVote', { roomId, vote: 13 })
+  assert.equal((await hostView).players[host.id].vote, 13)
+  assert.equal((await guestView).players[host.id].vote, HIDDEN_VOTE)
+
+  let revealed = await emitAndSettle(guest, guest, 'revealVotes', {
+    roomId,
+    visibility: true,
+  })
+  assert.equal(revealed.players[host.id].vote, 13)
+
+  revealed = await emitAndSettle(guest, guest, 'revealVotes', {
+    roomId,
+    visibility: false,
+  })
+  assert.equal(revealed.players[host.id].vote, HIDDEN_VOTE)
+})
+
 test('rejoining with the session token restores the same seat and vote', async () => {
   const host = await harness.connect()
   const { roomId, sessionToken } = await createRoom(host)
@@ -162,4 +189,34 @@ test('rejoining with the session token restores the same seat and vote', async (
   assert.deepEqual(Object.keys(view.players), [refreshed.id])
   assert.equal(view.players[refreshed.id].vote, 13)
   assert.equal(view.hostId, refreshed.id)
+})
+
+test('a reconnect takes the seat before the server notices the old socket dropped', async () => {
+  const stale = await harness.connect()
+  const { roomId, sessionToken } = await createRoom(stale)
+  stale.emit('castVote', { roomId, vote: 8 })
+  await settledEvent(stale, 'updateRoom')
+
+  const reconnected = await harness.connect()
+  await joinRoom(reconnected, { room: { roomId }, user: 'Alex', sessionToken })
+  await settledEvent(reconnected, 'updateRoom')
+
+  // Let the server process the old socket's disconnect, then look at the room
+  // through a newcomer's eyes and through Alex's own.
+  stale.disconnect()
+  await settledEvent(reconnected, 'updateRoom', 150)
+  const observer = await harness.connect()
+  const update = settledEvent(observer, 'updateRoom')
+  const ownUpdate = settledEvent(reconnected, 'updateRoom')
+  await joinRoom(observer, { room: { roomId }, user: 'Sam' })
+  const view = await update
+
+  assert.deepEqual(
+    Object.keys(view.players).sort(),
+    [observer.id, reconnected.id].sort(),
+  )
+  assert.equal(view.players[reconnected.id].user, 'Alex')
+  assert.equal(view.players[reconnected.id].vote, HIDDEN_VOTE)
+  assert.equal(view.hostId, reconnected.id)
+  assert.equal((await ownUpdate).players[reconnected.id].vote, 8)
 })

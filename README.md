@@ -157,6 +157,6 @@ Suggested first pass sequence:
 | `revealVotes`      | Client → Server | Show or hide votes for all players                                       |
 | `clearVotes`       | Client → Server | Reset all votes in a room and hide them                                  |
 | `roomJoined`       | Server → Client | Confirms the join with `roomId`, `roomName` and a private `sessionToken` |
-| `updateRoom`       | Server → Client | Broadcasts players, votes, host and whether votes are `revealed`         |
+| `updateRoom`       | Server → Client | Each player's room view; others' votes are `'hidden'` until `revealed`   |
 | `roomNameResolved` | Server → Client | Returns the room name for a given ID                                     |
 | `roomError`        | Server → Client | Reports a room-level error                                               |

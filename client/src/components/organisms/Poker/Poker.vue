@@ -5,7 +5,7 @@
         <Vote
           :vote="player.vote"
           :is-visible="isVisible"
-          :color="participantColours[player.user]"
+          :color="player.color"
         />
       </div>
     </div>
@@ -49,7 +49,6 @@ import socket from '../../../js/socket.js'
 import { computed, ref, watch } from 'vue'
 import Vote from '../../atoms/Vote/Vote.vue'
 import { VOTE_DECK } from '../../../js/votes.js'
-import { allocateParticipantColours } from '../../../../../shared/colourAllocation.mjs'
 import './poker.css'
 
 const props = defineProps({
@@ -73,22 +72,8 @@ const hasVotes = computed(() => {
   return Object.values(props.players).some((player) => player.vote !== null)
 })
 
-const participantColours = computed(() => {
-  const players = Object.values(props.players)
-  const assignedColours = Object.fromEntries(
-    players
-      .filter((player) => player.user && player.color)
-      .map((player) => [player.user, player.color]),
-  )
-  const participantNames = [
-    ...new Set(players.map((player) => player.user).filter(Boolean)),
-  ]
-
-  return allocateParticipantColours(participantNames, assignedColours)
-})
-
 const currentPlayerColour = computed(
-  () => participantColours.value[props.players[socket.id]?.user] ?? null,
+  () => props.players[socket.id]?.color ?? null,
 )
 
 const selectedVote = ref(null)

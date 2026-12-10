@@ -18,6 +18,7 @@ import {
   MAX_ROOMS,
   MAX_STORED_PARTICIPANTS,
 } from './limits.js'
+import { HIDDEN_VOTE } from '../shared/voteDeck.mjs'
 
 const setup = (room = { roomName: 'Sprint 1' }) => {
   const state = createState()
@@ -390,4 +391,43 @@ test('roomView reports no host when the room is empty', () => {
   const { state, room } = setup()
   leaveRooms(state, 'socket-a', 1)
   assert.equal(roomView(room, '').hostId, null)
+})
+
+test('roomView hides other people’s votes from the viewer until reveal', () => {
+  const { state, room, participant } = setup()
+  const { participant: sam } = joinRoom(
+    state,
+    { room: { roomId: room.id }, user: 'Sam' },
+    'socket-b',
+  )
+  joinRoom(state, { room: { roomId: room.id }, user: 'Pat' }, 'socket-c')
+  participant.vote = 5
+  sam.vote = 'coffee'
+
+  const votesSeenBy = (viewer) =>
+    Object.fromEntries(
+      Object.entries(roomView(room, '', viewer).players).map(([id, p]) => [
+        id,
+        p.vote,
+      ]),
+    )
+
+  assert.deepEqual(votesSeenBy('socket-a'), {
+    'socket-a': 5,
+    'socket-b': HIDDEN_VOTE,
+    'socket-c': null,
+  })
+  assert.deepEqual(votesSeenBy('socket-c'), {
+    'socket-a': HIDDEN_VOTE,
+    'socket-b': HIDDEN_VOTE,
+    'socket-c': null,
+  })
+  assert.equal(votesSeenBy(undefined)['socket-a'], HIDDEN_VOTE)
+
+  room.revealed = true
+  assert.deepEqual(votesSeenBy('socket-c'), {
+    'socket-a': 5,
+    'socket-b': 'coffee',
+    'socket-c': null,
+  })
 })
