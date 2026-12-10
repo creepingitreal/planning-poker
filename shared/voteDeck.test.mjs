@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { COFFEE_VOTE, VOTE_DECK, isValidVote } from './voteDeck.mjs'
+import {
+  COFFEE_VOTE,
+  HIDDEN_VOTE,
+  VOTE_DECK,
+  isValidVote,
+} from './voteDeck.mjs'
+
+test('the hidden-vote marker is not a card, so it can never be cast', () => {
+  assert.equal(HIDDEN_VOTE, 'hidden')
+  assert.equal(VOTE_DECK.includes(HIDDEN_VOTE), false)
+  assert.equal(isValidVote(HIDDEN_VOTE), false)
+})
 
 test('the deck holds the Fibonacci cards, a question mark and a coffee break', () => {
   assert.deepEqual(VOTE_DECK, [

@@ -13,8 +13,16 @@ import {
 } from './rooms.js'
 import { isId } from './limits.js'
 
+// Each connected person gets their own view, because votes are hidden from
+// everyone but the voter until the round is revealed.
 export const broadcastRoom = (io, room, baseUrl) => {
-  io.to(room.id).emit('updateRoom', roomView(room, baseUrl))
+  for (const participant of room.participants.values()) {
+    if (!participant.socketId) continue
+    io.to(participant.socketId).emit(
+      'updateRoom',
+      roomView(room, baseUrl, participant.socketId),
+    )
+  }
 }
 
 export const registerPokerHandlers = (

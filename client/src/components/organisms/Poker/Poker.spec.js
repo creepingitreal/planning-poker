@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
 import socket from '../../../js/socket.js'
+import { HIDDEN_VOTE } from '../../../../../shared/voteDeck.mjs'
 import Poker from './Poker.vue'
 
 const mountPoker = (players = {}, props = {}) =>
@@ -88,6 +89,19 @@ describe('Poker', () => {
       vote: 8,
     })
     expect(option.classes()).toContain('selected')
+  })
+
+  it('shows a face-down card for a hidden vote and allows reveal', () => {
+    const wrapper = mountPoker({
+      'test-socket': { user: 'Alex', vote: null, color: '#123456' },
+      sam: { user: 'Sam', vote: HIDDEN_VOTE, color: '#abcdef' },
+    })
+
+    const cards = wrapper.findAll('.players-container .vote')
+    expect(cards).toHaveLength(1)
+    expect(cards[0].text()).toBe('')
+    expect(cards[0].classes()).not.toContain('visible')
+    expect(wrapper.get('.reveal-btn').element.disabled).toBe(false)
   })
 
   it('reveals votes only when the server says the round is revealed', async () => {

@@ -19,3 +19,8 @@ export const VOTE_DECK = Object.freeze([
 
 // `null` means "no vote" (e.g. after the round is cleared).
 export const isValidVote = (vote) => vote === null || VOTE_DECK.includes(vote)
+
+// Sent in place of other people's votes until the round is revealed, so the
+// client can show that someone has voted without learning what they chose.
+// It isn't a card, so it can never be cast.
+export const HIDDEN_VOTE = 'hidden'

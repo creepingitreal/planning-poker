@@ -3,7 +3,7 @@
 // tested without sockets.
 
 import { generateUniqueColour } from '../shared/colourAllocation.mjs'
-import { isValidVote } from '../shared/voteDeck.mjs'
+import { HIDDEN_VOTE, isValidVote } from '../shared/voteDeck.mjs'
 import {
   MAX_PARTICIPANTS,
   MAX_ROOMS,
@@ -219,15 +219,21 @@ export const clearVotes = (room) => {
   return true
 }
 
-// The public view of a room. Participant IDs and session tokens never leave
-// the server; players are keyed by socket ID, which the client already knows.
-export const roomView = (room, baseUrl) => {
+// The view of a room for one viewer. Participant IDs and session tokens never
+// leave the server; players are keyed by socket ID, which the client already
+// knows. Until the round is revealed, the viewer only sees their own vote and
+// that other people have voted.
+export const roomView = (room, baseUrl, viewerSocketId) => {
   const players = {}
   for (const participant of room.participants.values()) {
     if (!participant.socketId) continue
+    const hidden =
+      !room.revealed &&
+      participant.vote !== null &&
+      participant.socketId !== viewerSocketId
     players[participant.socketId] = {
       user: participant.user,
-      vote: participant.vote,
+      vote: hidden ? HIDDEN_VOTE : participant.vote,
       color: participant.color,
     }
   }
