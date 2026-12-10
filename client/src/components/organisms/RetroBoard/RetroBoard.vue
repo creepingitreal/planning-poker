@@ -181,7 +181,7 @@
 </template>
 
 <script setup>
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import ButtonSection from '../../molecules/ButtonSection/ButtonSection.vue'
 import MessageModal from '../../molecules/MessageModal/MessageModal.vue'
 import {

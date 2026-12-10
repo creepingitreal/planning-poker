@@ -49,7 +49,7 @@
 </template>
 
 <script setup>
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import './join-room.css'
 import BrandLogo from '@brand/logo.svg?component'
 import { onMounted, onUnmounted, ref } from 'vue'

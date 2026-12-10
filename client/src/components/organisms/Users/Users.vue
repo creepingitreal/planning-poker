@@ -60,7 +60,7 @@
 
 <script setup>
 import { computed, ref } from 'vue'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import { allocateRoomParticipantColours } from '../../../js/roomNav.js'
 import './users.css'
 

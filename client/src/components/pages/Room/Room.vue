@@ -56,7 +56,7 @@ import {
   setCurrentRoom,
   TOOLS,
 } from '../../../js/roomNav.js'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import { showMessage } from '../../../js/messages.js'
 
 const route = useRoute()

@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import RetroBoard from './RetroBoard.vue'
 
 const ownCard = {

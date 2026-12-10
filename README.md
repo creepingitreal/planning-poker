@@ -46,8 +46,7 @@ planning-poker/
 │   │   │   ├── templates/     # Layout (side panel, nav bar, router view)
 │   │   │   └── pages/         # JoinRoom, Dashboard, Room (route components)
 │   │   ├── router/            # Vue Router configuration
-│   │   ├── js/                # Utility generators (room IDs, names)
-│   │   └── socket.js          # Socket.IO client instance
+│   │   └── js/                # Client modules: Socket.IO instance, room state, name generator
 └── server/
     └── server.js              # Express + Socket.IO server
 ```

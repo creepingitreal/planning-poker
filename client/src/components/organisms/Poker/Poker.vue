@@ -45,7 +45,7 @@
 <script setup>
 import ButtonSection from '../../molecules/ButtonSection/ButtonSection.vue'
 import MessageModal from '../../molecules/MessageModal/MessageModal.vue'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import { computed, ref, watch } from 'vue'
 import Vote from '../../atoms/Vote/Vote.vue'
 import { VOTE_DECK } from '../../../js/votes.js'

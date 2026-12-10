@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import Poker from './Poker.vue'
 
 const mountPoker = (players = {}, props = {}) =>
