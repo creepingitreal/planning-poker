@@ -1,8 +1,10 @@
 <template>
   <section class="dashboard">
     <div class="dashboard-content">
-      <p>Invite your team to join the session.</p>
-      <p>Start with the tool your team needs right now.</p>
+      <div class="dashboard-intro">
+        <p>Invite your team to join the session.</p>
+        <p>Start with the tool your team needs right now.</p>
+      </div>
       <button
         type="button"
         class="link dashboard-new-room"
