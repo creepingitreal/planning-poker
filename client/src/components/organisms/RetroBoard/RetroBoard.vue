@@ -194,6 +194,10 @@ import {
   watch,
 } from 'vue'
 import RetroCard from '../../molecules/RetroCard/RetroCard.vue'
+import {
+  MAX_TIMER_DURATION,
+  newRetroTimer,
+} from '../../../../../shared/retroDefaults.mjs'
 import './retro-board.css'
 
 const props = defineProps({
@@ -211,7 +215,7 @@ const props = defineProps({
   },
   timer: {
     type: Object,
-    default: () => ({ duration: 300, remaining: 300, running: false }),
+    default: newRetroTimer,
   },
 })
 
@@ -233,7 +237,6 @@ const isConfirmingClear = ref(false)
 const isEditingTimer = ref(false)
 const timerInputText = ref('')
 const timerInput = ref(null)
-const maxTimerSeconds = 99 * 60 + 59
 
 // Take a removed card out of the flow where it stands, so the remaining cards
 // can glide into its space while it fades out (works for both list layouts).
@@ -411,7 +414,7 @@ const parseTimerInput = (text) => {
   if (!match) return null
 
   const total = Number(match[1]) * 60 + Number(match[2] ?? 0)
-  return total > 0 && total <= maxTimerSeconds ? total : null
+  return total > 0 && total <= MAX_TIMER_DURATION ? total : null
 }
 const setTimerInput = (element) => {
   timerInput.value = element

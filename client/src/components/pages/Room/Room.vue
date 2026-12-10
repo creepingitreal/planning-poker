@@ -58,6 +58,10 @@ import {
 } from '../../../js/roomNav.js'
 import socket from '../../../js/socket.js'
 import { showMessage } from '../../../js/messages.js'
+import {
+  defaultRetroColumns,
+  newRetroTimer,
+} from '../../../../../shared/retroDefaults.mjs'
 
 const route = useRoute()
 const router = useRouter()
@@ -73,16 +77,12 @@ const players = roomPlayers
 const hostId = ref(null)
 const pokerRevealed = ref(false)
 const createEmptyBoard = () => ({
-  columns: [
-    { id: 'went-well', title: 'Went Well' },
-    { id: 'to-improve', title: 'To Improve' },
-    { id: 'action-items', title: 'Action Items' },
-  ],
+  columns: defaultRetroColumns(),
   cards: [],
   revealed: false,
 })
 const board = ref(createEmptyBoard())
-const timer = ref({ duration: 300, remaining: 300, running: false })
+const timer = ref(newRetroTimer())
 
 const copied = ref(false)
 
