@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import socket from '../../../js/socket.js'
 import RetroTimer from '../../molecules/RetroTimer/RetroTimer.vue'
+import { MAX_RETRO_COLUMNS } from '../../../../../shared/retroDefaults.mjs'
 import RetroBoard from './RetroBoard.vue'
 
 const ownCard = {
@@ -254,6 +255,145 @@ describe('RetroBoard', () => {
     expect(buttons[0].attributes('aria-label')).toBe('Add card')
     expect(buttons[0].attributes('aria-expanded')).toBe('false')
     expect(buttons[0].find('svg.add-card-icon').exists()).toBe(true)
+  })
+
+  it('adds a board outside the final board without an optimistic update', async () => {
+    const wrapper = mountBoard()
+    const button = wrapper.get('button.add-board-toggle')
+    const finalRow = wrapper.get('.board-row')
+    const finalBoard = wrapper.findAll('.retro-column').at(-1)
+
+    expect(button.attributes('aria-label')).toBe('Add board')
+    expect(button.attributes('type')).toBe('button')
+    expect(button.find('svg.add-board-icon').exists()).toBe(true)
+    expect(button.element.parentElement).toBe(finalRow.element)
+    expect(button.element.previousElementSibling).toBe(finalBoard.element)
+    await button.trigger('click')
+
+    expect(socket.emit).toHaveBeenLastCalledWith('addColumn', {
+      roomId: 'room-one',
+    })
+    expect(wrapper.findAll('.retro-column')).toHaveLength(2)
+  })
+
+  it('keeps three desktop boards per row and adapts rows on resize', async () => {
+    const columns = Array.from({ length: 6 }, (_, index) => ({
+      id: `column-${index}`,
+      title: `Board ${index + 1}`,
+    }))
+    const originalWidth = window.innerWidth
+    const wrapper = mountBoard({
+      board: { columns, cards: [], revealed: false },
+    })
+    const setWidth = (width) => {
+      Object.defineProperty(window, 'innerWidth', {
+        configurable: true,
+        value: width,
+      })
+      window.dispatchEvent(new Event('resize'))
+    }
+
+    expect(wrapper.findAll('.board-row')).toHaveLength(2)
+    expect(
+      wrapper.findAll('.board-row')[0].findAll('.retro-column'),
+    ).toHaveLength(3)
+    const finalRow = wrapper.findAll('.board-row').at(-1)
+    const finalBoard = finalRow.findAll('.retro-column').at(-1)
+    const addBoardButton = finalRow.get('.add-board-toggle')
+    expect(addBoardButton.element.previousElementSibling).toBe(
+      finalBoard.element,
+    )
+    expect(addBoardButton.element.style.gridColumn).toBe('4')
+
+    setWidth(800)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.board-row')).toHaveLength(3)
+    expect(
+      wrapper.findAll('.board-row')[0].findAll('.retro-column'),
+    ).toHaveLength(2)
+
+    setWidth(500)
+    await wrapper.vm.$nextTick()
+    expect(wrapper.findAll('.board-row')).toHaveLength(6)
+    expect(
+      wrapper.findAll('.board-row')[0].findAll('.retro-column'),
+    ).toHaveLength(1)
+
+    wrapper.unmount()
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: originalWidth,
+    })
+  })
+
+  it('shows the empty state and keeps the add-board control available', async () => {
+    const wrapper = mountBoard({
+      board: { columns: [], cards: [], revealed: false },
+    })
+
+    expect(wrapper.get('.empty-board-state').text()).toContain(
+      'Add boards to begin',
+    )
+    await wrapper.get('.empty-board-state .add-board-toggle').trigger('click')
+
+    expect(socket.emit).toHaveBeenLastCalledWith('addColumn', {
+      roomId: 'room-one',
+    })
+    expect(wrapper.findAll('.retro-column')).toHaveLength(0)
+    expect(wrapper.get('.empty-board-state').exists()).toBe(true)
+  })
+
+  it('hides the add-board button at the column limit', () => {
+    const columns = Array.from({ length: MAX_RETRO_COLUMNS }, (_, index) => ({
+      id: `column-${index}`,
+      title: `Board ${index + 1}`,
+    }))
+    const wrapper = mountBoard({
+      board: { columns, cards: [], revealed: false },
+    })
+
+    expect(wrapper.findAll('.retro-column')).toHaveLength(MAX_RETRO_COLUMNS)
+    expect(wrapper.find('button.add-board-toggle').exists()).toBe(false)
+  })
+
+  it('confirms board deletion and waits for the server update', async () => {
+    const wrapper = mountBoard()
+    const deleteButton = wrapper.get('[aria-label="Delete board Went Well"]')
+
+    expect(wrapper.findAll('.delete-board-toggle')).toHaveLength(2)
+    await deleteButton.trigger('click')
+    const dialog = Array.from(document.querySelectorAll('dialog')).find(
+      (candidate) =>
+        candidate.querySelector('h2')?.textContent === 'Delete board?',
+    )
+
+    expect(dialog.open).toBe(true)
+    expect(dialog.textContent).toContain(
+      'This will delete the board and all of its cards.',
+    )
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'deleteColumn',
+      expect.anything(),
+    )
+
+    dialog.querySelector('button').click()
+    await wrapper.vm.$nextTick()
+    expect(dialog.open).toBe(false)
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'deleteColumn',
+      expect.anything(),
+    )
+
+    await deleteButton.trigger('click')
+    dialog.querySelector('.message-modal-confirm').click()
+    await wrapper.vm.$nextTick()
+
+    expect(dialog.open).toBe(false)
+    expect(socket.emit).toHaveBeenLastCalledWith('deleteColumn', {
+      roomId: 'room-one',
+      columnId: 'well',
+    })
+    expect(wrapper.findAll('.retro-column')).toHaveLength(2)
   })
 
   it('opens a composer over the board, rejects blank text, and sends a new card', async () => {

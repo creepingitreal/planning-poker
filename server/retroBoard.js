@@ -88,6 +88,18 @@ export const addColumn = (board) => {
   return true
 }
 
+export const deleteColumn = (board, { columnId }) => {
+  if (!findColumn(board, columnId)) return false
+
+  board.columns = board.columns.filter((column) => column.id !== columnId)
+  board.cards = board.cards.filter((card) => card.columnId !== columnId)
+  if (board.columns.length === 0) {
+    board.revealed = false
+    board.hasBeenRevealed = false
+  }
+  return true
+}
+
 // Likes are only allowed once the board is revealed. A participant may like a
 // card more than once; each person's count is tallied.
 export const likeCard = (board, participant, { cardId }) => {

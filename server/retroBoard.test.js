@@ -7,6 +7,7 @@ import {
   addColumn,
   boardForParticipant,
   deleteCard,
+  deleteColumn,
   editCard,
   likeCard,
   newRetroBoard,
@@ -128,6 +129,34 @@ test('addColumn stops at the column limit', () => {
     new Set(board.columns.map((column) => column.id)).size,
     MAX_COLUMNS,
   )
+})
+
+test('deleteColumn removes its cards and allows deleting the last board', () => {
+  const { board } = boardWithCard()
+  addCard(board, sam, { columnId: 'to-improve', text: 'Keep until deleted' })
+  setBoardRevealed(board, true)
+
+  assert.equal(deleteColumn(board, { columnId: 'missing' }), false)
+  assert.equal(deleteColumn(board, {}), false)
+  assert.equal(board.columns.length, 3)
+  assert.equal(board.cards.length, 2)
+
+  assert.equal(deleteColumn(board, { columnId: 'went-well' }), true)
+  assert.deepEqual(
+    board.columns.map(({ id }) => id),
+    ['to-improve', 'action-items'],
+  )
+  assert.deepEqual(
+    board.cards.map(({ columnId }) => columnId),
+    ['to-improve'],
+  )
+  assert.equal(board.revealed, true)
+  assert.equal(deleteColumn(board, { columnId: 'to-improve' }), true)
+  assert.equal(deleteColumn(board, { columnId: 'action-items' }), true)
+  assert.deepEqual(board.columns, [])
+  assert.deepEqual(board.cards, [])
+  assert.equal(board.revealed, false)
+  assert.equal(board.hasBeenRevealed, false)
 })
 
 test('likes need a revealed board and are tallied per participant', () => {

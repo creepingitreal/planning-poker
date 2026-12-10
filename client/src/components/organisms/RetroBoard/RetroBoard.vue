@@ -21,6 +21,16 @@
         @dismiss="isConfirmingClear = false"
         @confirm="clearBoard"
       />
+      <MessageModal
+        :open="boardToDelete !== null"
+        title="Delete board?"
+        message="This will delete the board and all of its cards."
+        variant="warning"
+        close-label="Cancel"
+        confirm-label="Delete board"
+        @dismiss="boardToDelete = null"
+        @confirm="confirmDeleteColumn"
+      />
       <RetroTimer
         :timer="timer"
         @start="emit('start-timer')"
@@ -31,65 +41,17 @@
     </div>
 
     <div class="columns-container">
-      <div
-        v-for="column in board.columns"
-        :key="column.id"
-        class="retro-column"
-      >
-        <input
-          class="column-title"
-          :value="column.title"
-          maxlength="40"
-          aria-label="Board title"
-          @change="updateColumnTitle(column.id, $event.target.value)"
-          @keydown.enter.prevent="$event.target.blur()"
-        />
-
-        <div
-          class="cards-list"
-          :ref="(element) => setCardsList(column.id, element)"
-        >
-          <TransitionGroup
-            tag="div"
-            name="retro-card"
-            class="cards-stack"
-            :class="{ 'two-columns': twoColumnLists[column.id] }"
-            :move-class="isResizingCards ? 'retro-card-resizing' : undefined"
-            @before-leave="pinLeavingCard"
-          >
-            <RetroCard
-              v-for="card in cardsForColumn(column.id)"
-              :key="card.id"
-              :data-card-id="card.id"
-              row
-              :class="{ 'retro-card-expanded': board.revealed && !card.hidden }"
-              :hidden="card.hidden"
-              :color="card.color"
-              :icon-buttons="rowIconButtons(card)"
-              :likes="card.likes"
-              :my-likes="card.myLikes"
-              :show-like="board.revealed && !card.hidden"
-              @like="likeCard(card.id)"
-              @unlike="unlikeCard(card.id)"
-              @icon-click="(action) => handleCardAction(action, card)"
-            >
-              <span v-if="card.hidden" class="retro-card-placeholder"></span>
-              <span v-else class="card-text">{{ card.text }}</span>
-            </RetroCard>
-          </TransitionGroup>
-        </div>
-
+      <div v-if="board.columns.length === 0" class="empty-board-state">
+        <p>Add boards to begin</p>
         <button
           type="button"
-          class="icon-only add-card-toggle"
-          aria-label="Add card"
-          title="Add card"
-          :aria-expanded="isAddingCard(column.id)"
-          :aria-controls="`card-form-${column.id}`"
-          @click="startAddCard(column.id)"
+          class="icon-only add-board-toggle"
+          aria-label="Add board"
+          title="Add board"
+          @click="addColumn"
         >
           <svg
-            class="add-card-icon"
+            class="add-board-icon"
             viewBox="0 0 16 16"
             aria-hidden="true"
             focusable="false"
@@ -97,42 +59,154 @@
             <path d="M8 3v10M3 8h10" />
           </svg>
         </button>
-
-        <Transition name="card-overlay-backdrop">
-          <div
-            v-if="composer?.columnId === column.id"
-            class="card-overlay-backdrop"
-            data-testid="card-overlay-backdrop"
-            @click="closeComposer"
-          ></div>
-        </Transition>
-
-        <Transition name="card-overlay">
-          <RetroCard
-            v-if="composer?.columnId === column.id"
-            :id="`card-form-${column.id}`"
-            class="card-overlay"
-            :class="editingCard ? 'edit-card-form' : 'add-card-form'"
-            :color="editingCard?.color ?? myColor"
-            :icon-buttons="
-              editingCard ? saveCardIconButtons : addCardIconButtons
-            "
-            :show-like="false"
-            @icon-click="submitComposer"
-            @keydown.esc="closeComposer"
-          >
-            <textarea
-              v-model="composerText"
-              :ref="setComposerInput"
-              maxlength="500"
-              placeholder="Write a card..."
-              :aria-label="editingCard ? 'Card text' : 'New card text'"
-              @input="fitTextInput"
-              @keydown.enter.exact.prevent="submitComposer"
-            ></textarea>
-          </RetroCard>
-        </Transition>
       </div>
+      <template v-else>
+        <div
+          v-for="(row, rowIndex) in boardRows"
+          :key="row[0].id"
+          class="board-row"
+          :style="{ '--board-columns-per-row': boardColumnsPerRow }"
+        >
+          <div v-for="column in row" :key="column.id" class="retro-column">
+            <div class="column-header">
+              <input
+                class="column-title"
+                :value="column.title"
+                maxlength="40"
+                aria-label="Board title"
+                @change="updateColumnTitle(column.id, $event.target.value)"
+                @keydown.enter.prevent="$event.target.blur()"
+              />
+              <button
+                type="button"
+                class="icon-only delete-board-toggle"
+                :aria-label="`Delete board ${column.title}`"
+                title="Delete board"
+                @click="boardToDelete = column"
+              >
+                <span aria-hidden="true">&times;</span>
+              </button>
+            </div>
+
+            <div
+              class="cards-list"
+              :ref="(element) => setCardsList(column.id, element)"
+            >
+              <TransitionGroup
+                tag="div"
+                name="retro-card"
+                class="cards-stack"
+                :class="{ 'two-columns': twoColumnLists[column.id] }"
+                :move-class="
+                  isResizingCards ? 'retro-card-resizing' : undefined
+                "
+                @before-leave="pinLeavingCard"
+              >
+                <RetroCard
+                  v-for="card in cardsForColumn(column.id)"
+                  :key="card.id"
+                  :data-card-id="card.id"
+                  row
+                  :class="{
+                    'retro-card-expanded': board.revealed && !card.hidden,
+                  }"
+                  :hidden="card.hidden"
+                  :color="card.color"
+                  :icon-buttons="rowIconButtons(card)"
+                  :likes="card.likes"
+                  :my-likes="card.myLikes"
+                  :show-like="board.revealed && !card.hidden"
+                  @like="likeCard(card.id)"
+                  @unlike="unlikeCard(card.id)"
+                  @icon-click="(action) => handleCardAction(action, card)"
+                >
+                  <span
+                    v-if="card.hidden"
+                    class="retro-card-placeholder"
+                  ></span>
+                  <span v-else class="card-text">{{ card.text }}</span>
+                </RetroCard>
+              </TransitionGroup>
+            </div>
+
+            <button
+              type="button"
+              class="icon-only add-card-toggle"
+              aria-label="Add card"
+              title="Add card"
+              :aria-expanded="isAddingCard(column.id)"
+              :aria-controls="`card-form-${column.id}`"
+              @click="startAddCard(column.id)"
+            >
+              <svg
+                class="add-card-icon"
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <path d="M8 3v10M3 8h10" />
+              </svg>
+            </button>
+
+            <Transition name="card-overlay-backdrop">
+              <div
+                v-if="composer?.columnId === column.id"
+                class="card-overlay-backdrop"
+                data-testid="card-overlay-backdrop"
+                @click="closeComposer"
+              ></div>
+            </Transition>
+
+            <Transition name="card-overlay">
+              <RetroCard
+                v-if="composer?.columnId === column.id"
+                :id="`card-form-${column.id}`"
+                class="card-overlay"
+                :class="editingCard ? 'edit-card-form' : 'add-card-form'"
+                :color="editingCard?.color ?? myColor"
+                :icon-buttons="
+                  editingCard ? saveCardIconButtons : addCardIconButtons
+                "
+                :show-like="false"
+                @icon-click="submitComposer"
+                @keydown.esc="closeComposer"
+              >
+                <textarea
+                  v-model="composerText"
+                  :ref="setComposerInput"
+                  maxlength="500"
+                  placeholder="Write a card..."
+                  :aria-label="editingCard ? 'Card text' : 'New card text'"
+                  @input="fitTextInput"
+                  @keydown.enter.exact.prevent="submitComposer"
+                ></textarea>
+              </RetroCard>
+            </Transition>
+          </div>
+
+          <button
+            v-if="
+              rowIndex === boardRows.length - 1 &&
+              board.columns.length < MAX_RETRO_COLUMNS
+            "
+            type="button"
+            class="icon-only add-board-toggle"
+            aria-label="Add board"
+            title="Add board"
+            :style="{ gridColumn: addBoardGridColumn(row.length) }"
+            @click="addColumn"
+          >
+            <svg
+              class="add-board-icon"
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              focusable="false"
+            >
+              <path d="M8 3v10M3 8h10" />
+            </svg>
+          </button>
+        </div>
+      </template>
     </div>
   </section>
 </template>
@@ -152,7 +226,10 @@ import {
 } from 'vue'
 import RetroCard from '../../molecules/RetroCard/RetroCard.vue'
 import RetroTimer from '../../molecules/RetroTimer/RetroTimer.vue'
-import { newRetroTimer } from '../../../../../shared/retroDefaults.mjs'
+import {
+  MAX_RETRO_COLUMNS,
+  newRetroTimer,
+} from '../../../../../shared/retroDefaults.mjs'
 import './retro-board.css'
 
 const props = defineProps({
@@ -189,6 +266,8 @@ const editingText = ref('')
 const twoColumnLists = reactive({})
 const cardsListElements = {}
 const isConfirmingClear = ref(false)
+const boardToDelete = ref(null)
+const boardColumnsPerRow = ref(3)
 
 // Take a removed card out of the flow where it stands, so the remaining cards
 // can glide into its space while it fades out (works for both list layouts).
@@ -253,6 +332,23 @@ const minCardFontSize = 10
 let cardsListObserver = null
 
 const myColor = computed(() => props.players?.[socket.id]?.color ?? null)
+
+const boardRows = computed(() => {
+  const columns = props.board?.columns ?? []
+  const rows = []
+
+  for (
+    let index = 0;
+    index < columns.length;
+    index += boardColumnsPerRow.value
+  ) {
+    rows.push(columns.slice(index, index + boardColumnsPerRow.value))
+  }
+
+  return rows
+})
+const addBoardGridColumn = (columnsInRow) =>
+  Math.min(columnsInRow + 1, boardColumnsPerRow.value + 1)
 
 const cardsForColumn = (columnId) =>
   props.board?.cards?.filter((c) => c.columnId === columnId) ?? []
@@ -365,6 +461,17 @@ const addColumn = () => {
   socket.emit('addColumn', { roomId: props.room.roomId })
 }
 
+const confirmDeleteColumn = () => {
+  const columnId = boardToDelete.value?.id
+  boardToDelete.value = null
+  if (!columnId) return
+
+  socket.emit('deleteColumn', {
+    roomId: props.room.roomId,
+    columnId,
+  })
+}
+
 const likeCard = (cardId) => {
   socket.emit('likeCard', { roomId: props.room.roomId, cardId })
 }
@@ -417,7 +524,15 @@ const deleteCard = (cardId) => {
   socket.emit('deleteCard', { roomId: props.room.roomId, cardId })
 }
 
+const updateBoardColumnsPerRow = () => {
+  if (window.innerWidth >= 1024) boardColumnsPerRow.value = 3
+  else if (window.innerWidth >= 640) boardColumnsPerRow.value = 2
+  else boardColumnsPerRow.value = 1
+}
+
 onMounted(() => {
+  updateBoardColumnsPerRow()
+  window.addEventListener('resize', updateBoardColumnsPerRow)
   if (typeof ResizeObserver !== 'undefined') {
     cardsListObserver = new ResizeObserver(updateCardsListLayout)
     Object.values(cardsListElements).forEach((list) =>
@@ -428,6 +543,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', updateBoardColumnsPerRow)
   cardsListObserver?.disconnect()
   cardsListObserver = null
 })

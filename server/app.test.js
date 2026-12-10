@@ -78,6 +78,7 @@ test('board actions from outside the room are ignored', async () => {
   const update = settledEvent(host, 'updateBoard')
   stranger.emit('addCard', { roomId, columnId: 'went-well', text: 'Spam' })
   stranger.emit('addColumn', { roomId })
+  stranger.emit('deleteColumn', { roomId, columnId: 'went-well' })
   stranger.emit('revealCards', { roomId, visibility: true })
   stranger.emit('clearBoard', { roomId })
 
@@ -125,6 +126,24 @@ test('members can edit, like and clear the board', async () => {
   assert.equal(board.cards.length, 0)
   assert.equal(board.columns.length, 3)
   assert.equal(board.revealed, false)
+})
+
+test('members can delete boards and their cards', async () => {
+  await start()
+  const { host, guest, roomId } = await roomWithGuest()
+
+  host.emit('addCard', { roomId, columnId: 'went-well', text: 'Remove me' })
+  await settledEvent(guest, 'updateBoard')
+
+  const guestBoard = settledEvent(guest, 'updateBoard')
+  host.emit('deleteColumn', { roomId, columnId: 'went-well' })
+  const { board } = await guestBoard
+
+  assert.deepEqual(
+    board.columns.map(({ id }) => id),
+    ['to-improve', 'action-items'],
+  )
+  assert.deepEqual(board.cards, [])
 })
 
 test('any member can run the shared timer, which stops at zero', async () => {

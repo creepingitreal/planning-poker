@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   DEFAULT_TIMER_DURATION,
+  MAX_RETRO_COLUMNS,
   MAX_TIMER_DURATION,
   defaultRetroColumns,
   newRetroTimer,
@@ -10,6 +11,7 @@ import {
 test('the timer defaults to 5 minutes and is capped at 99:59', () => {
   assert.equal(DEFAULT_TIMER_DURATION, 300)
   assert.equal(MAX_TIMER_DURATION, 5999)
+  assert.equal(MAX_RETRO_COLUMNS, 10)
 })
 
 test('the default columns are Went Well, To Improve and Action Items', () => {

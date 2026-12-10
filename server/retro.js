@@ -9,6 +9,7 @@ import {
   addColumn,
   boardForParticipant,
   deleteCard,
+  deleteColumn,
   editCard,
   likeCard,
   newRetroBoard,
@@ -78,6 +79,9 @@ export const registerRetroHandlers = (
     updateColumnTitle(room.board, payload),
   )
   onBoard('addColumn', ({ room }) => addColumn(room.board))
+  onBoard('deleteColumn', ({ room }, payload) =>
+    deleteColumn(room.board, payload),
+  )
   onBoard('revealCards', ({ room }, { visibility }) =>
     setBoardRevealed(room.board, visibility),
   )
