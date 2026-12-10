@@ -49,7 +49,7 @@
 </template>
 
 <script setup>
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import './join-room.css'
 import BrandLogo from '@brand/logo.svg?component'
 import { onMounted, onUnmounted, ref } from 'vue'
@@ -57,6 +57,7 @@ import { randomNameGenerator } from '../../../js/generators.js'
 import { useRouter } from 'vue-router'
 import { setCurrentRoom, TOOLS } from '../../../js/roomNav.js'
 import { showMessage } from '../../../js/messages.js'
+import { removeSession, saveSession } from '../../../js/session.js'
 import { brand } from '../../../brand/index.js'
 
 const router = useRouter()
@@ -70,18 +71,6 @@ const roomName = ref('')
 const name = ref('')
 const roomNameInput = ref('')
 const locked = ref(false)
-const saveSession = (roomData, userName, sessionToken) => {
-  localStorage.setItem(
-    `poker_session_${roomData.roomId}`,
-    JSON.stringify({
-      room: roomData,
-      name: userName,
-      sessionToken,
-      savedAt: Date.now(),
-    }),
-  )
-}
-
 const joinRoom = () => {
   if (!name.value) {
     showMessage('Please enter your name', { variant: 'warning' })
@@ -135,7 +124,7 @@ const handleRoomJoined = ({ roomId, roomName, sessionToken }) => {
 
 const handleRoomError = ({ message }) => {
   if (message.includes('Session not found')) {
-    localStorage.removeItem(`poker_session_${roomId.value}`)
+    removeSession(roomId.value)
     roomId.value = ''
     roomName.value = ''
     inviteTool = ''

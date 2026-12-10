@@ -8,7 +8,7 @@ import {
 } from '../../../js/roomNav.js'
 import SidePanel from './SidePanel.vue'
 import Layout from '../../templates/Layout/Layout.vue'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import { createTestRouter, receiveSocketEvent } from '../../../test/helpers.js'
 import { brand } from '../../../brand/index.js'
 

@@ -41,13 +41,12 @@ planning-poker/
 │   ├── src/
 │   │   ├── components/        # Atomic design: each component folder has .vue, .css, .spec.js
 │   │   │   ├── atoms/         # Icon, Vote
-│   │   │   ├── molecules/     # ButtonSection, RetroCard, SubNav, SidePanelContent, MessageModal
+│   │   │   ├── molecules/     # ButtonSection, RetroCard, RetroTimer, SubNav, SidePanelContent, MessageModal
 │   │   │   ├── organisms/     # Poker, RetroBoard, SpinTheWheel, Users, NavBar, SidePanel
 │   │   │   ├── templates/     # Layout (side panel, nav bar, router view)
 │   │   │   └── pages/         # JoinRoom, Dashboard, Room (route components)
 │   │   ├── router/            # Vue Router configuration
-│   │   ├── js/                # Utility generators (room IDs, names)
-│   │   └── socket.js          # Socket.IO client instance
+│   │   └── js/                # Client modules: Socket.IO instance, room state, name generator
 └── server/
     └── server.js              # Express + Socket.IO server
 ```

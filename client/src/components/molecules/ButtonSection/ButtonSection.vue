@@ -13,7 +13,7 @@
 </template>
 
 <script setup>
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 
 const props = defineProps({
   isVisible: {

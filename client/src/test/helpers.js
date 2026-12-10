@@ -1,6 +1,6 @@
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import socket from '../../socket.js'
+import socket from '../js/socket.js'
 
 export const createTestRouter = async (path = '/', state) => {
   const router = createRouter({

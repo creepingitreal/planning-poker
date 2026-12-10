@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import Layout from './Layout.vue'
 import NavBar from '../../organisms/NavBar/NavBar.vue'
 import SidePanel from '../../organisms/SidePanel/SidePanel.vue'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import { createTestRouter, receiveSocketEvent } from '../../../test/helpers.js'
 import {
   activeTool,

@@ -1,6 +1,6 @@
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import { createTestRouter, receiveSocketEvent } from '../../../test/helpers.js'
 import {
   activeTool,
@@ -57,13 +57,15 @@ describe('Room', () => {
     })
   })
 
-  it.each(['missing', 'expired'])(
+  it.each(['missing', 'expired', 'unreadable'])(
     'returns to join when the session is %s',
     async (kind) => {
       const session =
-        kind === 'missing'
-          ? null
-          : createSession({ savedAt: Date.now() - 24 * 60 * 60 * 1000 - 1 })
+        kind === 'expired'
+          ? createSession({ savedAt: Date.now() - 24 * 60 * 60 * 1000 - 1 })
+          : null
+      if (kind === 'unreadable')
+        localStorage.setItem('poker_session_room-one', '{not json')
       const { router } = await mountRoom({ session })
 
       expect(router.currentRoute.value.fullPath).toBe('/')

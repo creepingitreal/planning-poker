@@ -9,28 +9,23 @@ import {
   isId,
   readText,
 } from './limits.js'
+import {
+  MAX_TIMER_DURATION,
+  defaultRetroColumns,
+} from '../shared/retroDefaults.mjs'
 
-export const DEFAULT_TIMER_DURATION = 5 * 60 // seconds
-export const MAX_TIMER_DURATION = 99 * 60 + 59 // 99:59, in seconds
-
-const defaultColumns = () => [
-  { id: 'went-well', title: 'Went Well' },
-  { id: 'to-improve', title: 'To Improve' },
-  { id: 'action-items', title: 'Action Items' },
-]
+export {
+  DEFAULT_TIMER_DURATION,
+  MAX_TIMER_DURATION,
+  newRetroTimer,
+} from '../shared/retroDefaults.mjs'
 
 // cards: [{ id, columnId, authorId, text, color, likes: { [participantId]: count } }]
 export const newRetroBoard = () => ({
-  columns: defaultColumns(),
+  columns: defaultRetroColumns(),
   cards: [],
   revealed: false,
   hasBeenRevealed: false,
-})
-
-export const newRetroTimer = () => ({
-  duration: DEFAULT_TIMER_DURATION,
-  remaining: DEFAULT_TIMER_DURATION,
-  running: false,
 })
 
 let idCounter = 0
