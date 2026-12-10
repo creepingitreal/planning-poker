@@ -45,7 +45,7 @@ import GameBoard from '../../organisms/Poker/Poker.vue'
 import RetroBoard from '../../organisms/RetroBoard/RetroBoard.vue'
 import SpinTheWheel from '../../organisms/SpinTheWheel/SpinTheWheel.vue'
 import './room.css'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   activeTool,
@@ -58,6 +58,7 @@ import {
 } from '../../../js/roomNav.js'
 import socket from '../../../js/socket.js'
 import { showMessage } from '../../../js/messages.js'
+import { loadSession, removeSession, saveSession } from '../../../js/session.js'
 import {
   defaultRetroColumns,
   newRetroTimer,
@@ -72,9 +73,7 @@ const room = ref({
   roomId: route.params.roomId,
   roomName: '',
 })
-const shareUrl = ref('')
 const players = roomPlayers
-const hostId = ref(null)
 const pokerRevealed = ref(false)
 const createEmptyBoard = () => ({
   columns: defaultRetroColumns(),
@@ -83,27 +82,6 @@ const createEmptyBoard = () => ({
 })
 const board = ref(createEmptyBoard())
 const timer = ref(newRetroTimer())
-
-const copied = ref(false)
-
-const formattedTime = computed(() => {
-  const total = Math.max(0, timer.value?.remaining ?? 0)
-  const minutes = Math.floor(total / 60)
-  const seconds = total % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-})
-
-const saveSession = (roomData, userName, sessionToken) => {
-  localStorage.setItem(
-    `poker_session_${roomData.roomId}`,
-    JSON.stringify({
-      room: roomData,
-      name: userName,
-      sessionToken,
-      savedAt: Date.now(),
-    }),
-  )
-}
 
 const syncToolQuery = (tool) => {
   if (!joined.value || route.query.tool === tool) return
@@ -163,20 +141,13 @@ const handleRoomError = ({ message }) => {
   showMessage(message, { variant: 'error' })
 
   if (!joined.value) {
-    localStorage.removeItem(`poker_session_${route.params.roomId}`)
+    removeSession(route.params.roomId)
     redirectToJoin()
   }
 }
 
-const handleUpdateRoom = ({
-  shareUrl: url,
-  roomName,
-  hostId: currentHostId,
-  revealed,
-}) => {
-  if (url) shareUrl.value = url
+const handleUpdateRoom = ({ roomName, revealed }) => {
   if (roomName) room.value.roomName = roomName
-  hostId.value = currentHostId ?? null
   if (typeof revealed === 'boolean') pokerRevealed.value = revealed
 }
 
@@ -195,25 +166,18 @@ socket.on('updateBoard', handleUpdateBoard)
 socket.on('updateTimer', handleUpdateTimer)
 
 onMounted(() => {
-  const saved = localStorage.getItem(`poker_session_${route.params.roomId}`)
+  const session = loadSession(route.params.roomId)
 
-  if (saved) {
-    const session = JSON.parse(saved)
-    const twentyFourHours = 24 * 60 * 60 * 1000
+  if (session) {
+    room.value = session.room
+    name.value = session.name
 
-    if (Date.now() - session.savedAt < twentyFourHours) {
-      room.value = session.room
-      name.value = session.name
-
-      socket.emit('joinRoom', {
-        room: session.room,
-        user: session.name,
-        sessionToken: session.sessionToken,
-      })
-      return
-    }
-
-    localStorage.removeItem(`poker_session_${route.params.roomId}`)
+    socket.emit('joinRoom', {
+      room: session.room,
+      user: session.name,
+      sessionToken: session.sessionToken,
+    })
+    return
   }
 
   redirectToJoin()
