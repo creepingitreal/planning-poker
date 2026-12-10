@@ -31,6 +31,24 @@ describe('Dashboard', () => {
     },
   )
 
+  it('groups the intro copy separately from the new-session button', async () => {
+    currentRoom.value = { roomId: 'room-one', roomName: 'Team' }
+    const router = await createTestRouter('/dashboard')
+    const wrapper = mount(Dashboard, { global: { plugins: [router] } })
+    const intro = wrapper.get('.dashboard-intro')
+
+    expect(intro.findAll('p').map((paragraph) => paragraph.text())).toEqual([
+      'Invite your team to join the session.',
+      'Start with the tool your team needs right now.',
+    ])
+    expect(wrapper.get('.dashboard-content').element.firstElementChild).toBe(
+      intro.element,
+    )
+    expect(
+      wrapper.get('.dashboard-content').get('.dashboard-new-room').text(),
+    ).toBe('+ Start a new session')
+  })
+
   it('routes tools to the current room and preserves the requested tool', async () => {
     currentRoom.value = { roomId: 'room-one', roomName: 'Team' }
     const router = await createTestRouter('/dashboard')
