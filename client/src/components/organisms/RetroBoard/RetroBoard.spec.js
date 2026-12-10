@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import socket from '../../../js/socket.js'
+import RetroTimer from '../../molecules/RetroTimer/RetroTimer.vue'
 import RetroBoard from './RetroBoard.vue'
 
 const ownCard = {
@@ -436,76 +437,31 @@ describe('RetroBoard', () => {
     })
   })
 
-  it('formats time, emits timer commands, and disables invalid actions', async () => {
-    const wrapper = mountBoard({
-      timer: { duration: 300, remaining: 65, running: false },
-    })
+  it('passes the timer to RetroTimer and forwards its commands', async () => {
+    const timer = { duration: 300, remaining: 65, running: false }
+    const wrapper = mountBoard({ timer })
+    const retroTimer = wrapper.getComponent(RetroTimer)
 
-    expect(wrapper.get('.timer-display').text()).toBe('1:05')
-    expect(wrapper.get('[aria-label="Pause timer"]').element.disabled).toBe(
-      true,
-    )
-    await wrapper.get('[aria-label="Start timer"]').trigger('click')
-    await wrapper.get('[aria-label="Reset timer"]').trigger('click')
+    expect(retroTimer.props('timer')).toEqual(timer)
+
+    retroTimer.vm.$emit('start')
+    retroTimer.vm.$emit('pause')
+    retroTimer.vm.$emit('reset')
+    retroTimer.vm.$emit('set', 450)
+
     expect(wrapper.emitted('start-timer')).toEqual([[]])
-    expect(wrapper.emitted('reset-timer')).toEqual([[]])
-
-    await wrapper.setProps({
-      timer: { duration: 300, remaining: 65, running: true },
-    })
-    expect(wrapper.get('[aria-label="Start timer"]').element.disabled).toBe(
-      true,
-    )
-    await wrapper.get('[aria-label="Pause timer"]').trigger('click')
     expect(wrapper.emitted('pause-timer')).toEqual([[]])
-
-    await wrapper.setProps({
-      timer: { duration: 300, remaining: 0, running: false },
-    })
-    expect(wrapper.get('[aria-label="Start timer"]').element.disabled).toBe(
-      true,
-    )
-    expect(wrapper.get('.timer-display').text()).toBe('0:00')
+    expect(wrapper.emitted('reset-timer')).toEqual([[]])
+    expect(wrapper.emitted('set-timer')).toEqual([[450]])
   })
 
-  it('lets users type a custom time and emits it in seconds', async () => {
-    const wrapper = mountBoard({
-      timer: { duration: 300, remaining: 65, running: false },
+  it('gives RetroTimer a stopped 5-minute timer by default', () => {
+    const wrapper = mountBoard()
+
+    expect(wrapper.getComponent(RetroTimer).props('timer')).toEqual({
+      duration: 300,
+      remaining: 300,
+      running: false,
     })
-    const editTimer = async (text, key = 'enter') => {
-      await wrapper.get('[aria-label="Edit timer duration"]').trigger('click')
-      const input = wrapper.get('.timer-input')
-      expect(input.element.value).toBe('1:05')
-      await input.setValue(text)
-      await input.trigger(`keydown.${key}`)
-    }
-
-    await editTimer('10')
-    await editTimer('7:30')
-    await editTimer('0:45')
-    expect(wrapper.emitted('set-timer')).toEqual([[600], [450], [45]])
-
-    for (const invalid of ['', 'abc', '0', '1:75', '100', '0:00']) {
-      await editTimer(invalid)
-    }
-    await editTimer('3', 'esc')
-    expect(wrapper.emitted('set-timer')).toHaveLength(3)
-    expect(wrapper.find('.timer-input').exists()).toBe(false)
-
-    await wrapper.get('[aria-label="Edit timer duration"]').trigger('click')
-    await wrapper.get('.timer-input').setValue('2')
-    await wrapper.get('.timer-input').trigger('blur')
-    expect(wrapper.emitted('set-timer').at(-1)).toEqual([120])
-  })
-
-  it('does not allow editing the time while the timer is running', async () => {
-    const wrapper = mountBoard({
-      timer: { duration: 300, remaining: 65, running: true },
-    })
-    const editButton = wrapper.get('[aria-label="Edit timer duration"]')
-
-    expect(editButton.element.disabled).toBe(true)
-    await editButton.trigger('click')
-    expect(wrapper.find('.timer-input').exists()).toBe(false)
   })
 })

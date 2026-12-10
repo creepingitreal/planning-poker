@@ -21,58 +21,13 @@
         @dismiss="isConfirmingClear = false"
         @confirm="clearBoard"
       />
-      <div class="retro-timer">
-        <button
-          class="icon-only icon-btn-timer"
-          @click="$emit('start-timer')"
-          :disabled="timer.running || timer.remaining <= 0"
-          aria-label="Start timer"
-          title="Start"
-        >
-          ▶
-        </button>
-        <button
-          class="icon-only icon-btn-timer"
-          @click="$emit('pause-timer')"
-          :disabled="!timer.running"
-          aria-label="Pause timer"
-          title="Pause"
-        >
-          ⏸
-        </button>
-        <button
-          class="icon-only icon-btn-timer"
-          @click="$emit('reset-timer')"
-          aria-label="Reset timer"
-          title="Reset"
-        >
-          ↺
-        </button>
-        <input
-          v-if="isEditingTimer"
-          :ref="setTimerInput"
-          v-model="timerInputText"
-          class="timer-display timer-input"
-          type="text"
-          inputmode="numeric"
-          maxlength="5"
-          placeholder="mm:ss"
-          aria-label="Timer duration in minutes and seconds"
-          @keydown.enter.prevent="commitTimerEdit"
-          @keydown.esc.prevent="cancelTimerEdit"
-          @blur="commitTimerEdit"
-        />
-        <button
-          v-else
-          class="timer-display timer-edit-btn"
-          :disabled="timer.running"
-          aria-label="Edit timer duration"
-          :title="timer.running ? 'Pause to edit the time' : 'Set time'"
-          @click="startTimerEdit"
-        >
-          {{ formattedTime }}
-        </button>
-      </div>
+      <RetroTimer
+        :timer="timer"
+        @start="emit('start-timer')"
+        @pause="emit('pause-timer')"
+        @reset="emit('reset-timer')"
+        @set="emit('set-timer', $event)"
+      />
     </div>
 
     <div class="columns-container">
@@ -194,10 +149,8 @@ import {
   watch,
 } from 'vue'
 import RetroCard from '../../molecules/RetroCard/RetroCard.vue'
-import {
-  MAX_TIMER_DURATION,
-  newRetroTimer,
-} from '../../../../../shared/retroDefaults.mjs'
+import RetroTimer from '../../molecules/RetroTimer/RetroTimer.vue'
+import { newRetroTimer } from '../../../../../shared/retroDefaults.mjs'
 import './retro-board.css'
 
 const props = defineProps({
@@ -234,9 +187,6 @@ const editingText = ref('')
 const twoColumnLists = reactive({})
 const cardsListElements = {}
 const isConfirmingClear = ref(false)
-const isEditingTimer = ref(false)
-const timerInputText = ref('')
-const timerInput = ref(null)
 
 // Take a removed card out of the flow where it stands, so the remaining cards
 // can glide into its space while it fades out (works for both list layouts).
@@ -400,43 +350,6 @@ const closeComposer = () => {
 }
 
 const hasCards = computed(() => props.board?.cards?.length > 0)
-
-const formattedTime = computed(() => {
-  const total = Math.max(0, props.timer?.remaining ?? 0)
-  const minutes = Math.floor(total / 60)
-  const seconds = total % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-})
-
-// Accepts "m", "mm", "m:ss" or "mm:ss"; a bare number is treated as minutes.
-const parseTimerInput = (text) => {
-  const match = /^\s*(\d{1,2})(?::([0-5]\d))?\s*$/.exec(text ?? '')
-  if (!match) return null
-
-  const total = Number(match[1]) * 60 + Number(match[2] ?? 0)
-  return total > 0 && total <= MAX_TIMER_DURATION ? total : null
-}
-const setTimerInput = (element) => {
-  timerInput.value = element
-}
-const startTimerEdit = async () => {
-  if (props.timer?.running) return
-  timerInputText.value = formattedTime.value
-  isEditingTimer.value = true
-  await nextTick()
-  timerInput.value?.focus()
-  timerInput.value?.select()
-}
-const cancelTimerEdit = () => {
-  isEditingTimer.value = false
-}
-const commitTimerEdit = () => {
-  if (!isEditingTimer.value) return
-  isEditingTimer.value = false
-
-  const duration = parseTimerInput(timerInputText.value)
-  if (duration !== null) emit('set-timer', duration)
-}
 
 const updateColumnTitle = (columnId, title) => {
   socket.emit('updateColumnTitle', {
