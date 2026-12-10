@@ -242,6 +242,81 @@ describe('Room', () => {
     expect(router.currentRoute.value.path).toBe('/room/room-one')
   })
 
+  const reconnect = async () => {
+    const [, handler] = socket.io.on.mock.calls.find(
+      ([event]) => event === 'reconnect',
+    )
+    handler()
+    await flushPromises()
+  }
+
+  it('rejoins with the latest session token after a reconnect', async () => {
+    const { wrapper } = await mountRoom()
+    await receiveSocketEvent('roomJoined', {
+      roomId: 'room-one',
+      roomName: 'Team Renamed',
+      sessionToken: 'server-token',
+    })
+    socket.emit.mockClear()
+
+    await reconnect()
+
+    expect(socket.emit).toHaveBeenCalledExactlyOnceWith('joinRoom', {
+      room: { roomId: 'room-one', roomName: 'Team Renamed' },
+      user: 'Alex',
+      sessionToken: 'server-token',
+    })
+    expect(wrapper.find('.room').exists()).toBe(true)
+
+    await receiveSocketEvent('roomJoined', {
+      roomId: 'room-one',
+      roomName: 'Team Renamed',
+      sessionToken: 'server-token',
+    })
+    await receiveSocketEvent('roomError', { message: 'Action failed.' })
+    expect(localStorage.getItem('poker_session_room-one')).not.toBeNull()
+  })
+
+  it('returns to join when the room is gone after a reconnect', async () => {
+    const { router } = await mountRoom()
+    await receiveSocketEvent('roomJoined', {
+      roomId: 'room-one',
+      roomName: 'Team',
+      sessionToken: 'server-token',
+    })
+
+    await reconnect()
+    await receiveSocketEvent('roomError', { message: 'Session not found.' })
+    await flushPromises()
+
+    expect(currentMessage.value).toMatchObject({
+      message: 'Session not found.',
+      variant: 'error',
+    })
+    expect(localStorage.getItem('poker_session_room-one')).toBeNull()
+    expect(router.currentRoute.value.fullPath).toBe('/')
+    expect(router.options.history.state).toMatchObject({
+      inviteRoomId: 'room-one',
+      inviteTool: 'retro',
+    })
+  })
+
+  it('returns to join when the saved session expired before a reconnect', async () => {
+    const { router } = await mountRoom()
+    await receiveSocketEvent('roomJoined', {
+      roomId: 'room-one',
+      roomName: 'Team',
+      sessionToken: 'server-token',
+    })
+    localStorage.removeItem('poker_session_room-one')
+    socket.emit.mockClear()
+
+    await reconnect()
+
+    expect(socket.emit).not.toHaveBeenCalled()
+    expect(router.currentRoute.value.fullPath).toBe('/')
+  })
+
   it('removes its listeners but preserves room participants on unmount', async () => {
     const { wrapper } = await mountRoom()
     const listeners = socket.on.mock.calls.slice(1)
@@ -257,6 +332,10 @@ describe('Room', () => {
     for (const [event, handler] of listeners) {
       expect(socket.off).toHaveBeenCalledWith(event, handler)
     }
+    const [, reconnectHandler] = socket.io.on.mock.calls.find(
+      ([event]) => event === 'reconnect',
+    )
+    expect(socket.io.off).toHaveBeenCalledWith('reconnect', reconnectHandler)
     expect(roomPlayers.value).toEqual({ alex: { user: 'Alex' } })
     expect(wheelManualNames.value).toEqual(['Guest'])
     expect(localStorage.getItem('poker_session_room-one')).not.toBeNull()

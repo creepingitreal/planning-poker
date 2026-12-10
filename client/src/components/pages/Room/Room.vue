@@ -68,6 +68,9 @@ const route = useRoute()
 const router = useRouter()
 
 const joined = ref(false)
+// True between sending joinRoom and the server's reply, so an error in that
+// window is treated as a failed (re)join rather than a failed action.
+let awaitingJoin = false
 const name = ref('')
 const room = ref({
   roomId: route.params.roomId,
@@ -125,6 +128,7 @@ const handleRoomJoined = ({ roomId, roomName, sessionToken }) => {
   saveSession(room.value, name.value, sessionToken)
   setCurrentRoom(roomId, roomName)
 
+  awaitingJoin = false
   joined.value = true
   activateRoom()
 }
@@ -140,7 +144,8 @@ const redirectToJoin = () => {
 const handleRoomError = ({ message }) => {
   showMessage(message, { variant: 'error' })
 
-  if (!joined.value) {
+  if (!joined.value || awaitingJoin) {
+    awaitingJoin = false
     removeSession(route.params.roomId)
     redirectToJoin()
   }
@@ -165,25 +170,32 @@ socket.on('updateRoom', handleUpdateRoom)
 socket.on('updateBoard', handleUpdateBoard)
 socket.on('updateTimer', handleUpdateTimer)
 
-onMounted(() => {
+const joinSavedSession = () => {
   const session = loadSession(route.params.roomId)
 
-  if (session) {
-    room.value = session.room
-    name.value = session.name
-
-    socket.emit('joinRoom', {
-      room: session.room,
-      user: session.name,
-      sessionToken: session.sessionToken,
-    })
+  if (!session) {
+    redirectToJoin()
     return
   }
 
-  redirectToJoin()
-})
+  room.value = session.room
+  name.value = session.name
+  awaitingJoin = true
+  socket.emit('joinRoom', {
+    room: session.room,
+    user: session.name,
+    sessionToken: session.sessionToken,
+  })
+}
+
+// A reconnect gives the socket a new ID that the server doesn't know, so
+// rejoin with the saved session token to take back the same seat.
+socket.io.on('reconnect', joinSavedSession)
+
+onMounted(joinSavedSession)
 
 onUnmounted(() => {
+  socket.io.off('reconnect', joinSavedSession)
   socket.off('roomJoined', handleRoomJoined)
   socket.off('roomError', handleRoomError)
   socket.off('updateRoom', handleUpdateRoom)

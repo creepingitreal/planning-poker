@@ -14,6 +14,7 @@ vi.mock('../js/socket.js', () => ({
     emit: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
+    io: { on: vi.fn(), off: vi.fn() },
   },
 }))
 

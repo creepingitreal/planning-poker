@@ -163,3 +163,31 @@ test('rejoining with the session token restores the same seat and vote', async (
   assert.equal(view.players[refreshed.id].vote, 13)
   assert.equal(view.hostId, refreshed.id)
 })
+
+test('a reconnect takes the seat before the server notices the old socket dropped', async () => {
+  const stale = await harness.connect()
+  const { roomId, sessionToken } = await createRoom(stale)
+  stale.emit('castVote', { roomId, vote: 8 })
+  await settledEvent(stale, 'updateRoom')
+
+  const reconnected = await harness.connect()
+  await joinRoom(reconnected, { room: { roomId }, user: 'Alex', sessionToken })
+  await settledEvent(reconnected, 'updateRoom')
+
+  // Let the server process the old socket's disconnect, then look at the room
+  // through a newcomer's eyes.
+  stale.disconnect()
+  await settledEvent(reconnected, 'updateRoom', 150)
+  const observer = await harness.connect()
+  const update = settledEvent(observer, 'updateRoom')
+  await joinRoom(observer, { room: { roomId }, user: 'Sam' })
+  const view = await update
+
+  assert.deepEqual(
+    Object.keys(view.players).sort(),
+    [observer.id, reconnected.id].sort(),
+  )
+  assert.equal(view.players[reconnected.id].user, 'Alex')
+  assert.equal(view.players[reconnected.id].vote, 8)
+  assert.equal(view.hostId, reconnected.id)
+})
