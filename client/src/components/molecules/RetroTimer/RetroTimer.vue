@@ -44,7 +44,7 @@
       v-else
       class="timer-display timer-edit-btn"
       :disabled="timer.running"
-      aria-label="Edit timer duration"
+      :aria-label="`Edit timer duration, current time ${formattedTime}`"
       :title="timer.running ? 'Pause to edit the time' : 'Set time'"
       @click="startEdit"
     >
