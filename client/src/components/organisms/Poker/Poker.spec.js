@@ -51,6 +51,22 @@ describe('Poker', () => {
     ).toEqual(Array(12).fill('#123456'))
   })
 
+  it('colours each vote with its own seat colour, even when names match', () => {
+    const wrapper = mountPoker({
+      'test-socket': { user: 'Alex', vote: 3, color: '#123456' },
+      other: { user: 'Alex', vote: 5, color: '#abcdef' },
+    })
+
+    expect(
+      wrapper
+        .findAll('.players-container .vote')
+        .map((vote) => vote.element.style.backgroundColor),
+    ).toEqual(['rgb(18, 52, 86)', 'rgb(171, 205, 239)'])
+    expect(
+      wrapper.get('.vote-option').element.style.getPropertyValue('--vote-bg'),
+    ).toBe('#123456')
+  })
+
   it('keeps the default option colour before the player joins', () => {
     const wrapper = mountPoker()
 

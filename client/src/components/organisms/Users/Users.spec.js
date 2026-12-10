@@ -4,7 +4,7 @@ import socket from '../../../js/socket.js'
 import Users from './Users.vue'
 
 describe('Users', () => {
-  it('labels only the current participant, even when names match', () => {
+  it('labels only the current participant and colours each seat, even when names match', () => {
     const wrapper = mount(Users, {
       props: {
         players: {
@@ -19,6 +19,12 @@ describe('Users', () => {
       .findAll('.users-list-item')
       .map((row) => row.findAll('span')[1].text())
     expect(names).toEqual(['Alex (you)', 'Alex', 'Guest'])
+    const dots = wrapper
+      .findAll('.user-colour-dot')
+      .map((dot) => dot.element.style.backgroundColor)
+    expect(dots.slice(0, 2)).toEqual(['rgb(18, 52, 86)', 'rgb(171, 205, 239)'])
+    expect(dots[2]).toMatch(/^rgb\(/)
+    expect(new Set(dots).size).toBe(3)
   })
 
   it('shows the empty state and hides manual controls by default', () => {

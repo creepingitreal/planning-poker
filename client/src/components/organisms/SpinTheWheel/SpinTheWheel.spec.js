@@ -3,11 +3,7 @@ import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SpinTheWheel from './SpinTheWheel.vue'
 import SidePanel from '../SidePanel/SidePanel.vue'
-import {
-  allocateRoomParticipantColours,
-  clearCurrentRoom,
-  setCurrentRoom,
-} from '../../../js/roomNav.js'
+import { setCurrentRoom } from '../../../js/roomNav.js'
 import { getContrastingTextColour } from '../../../../../shared/colourAllocation.mjs'
 
 const spinnerApi = vi.hoisted(() => ({
@@ -42,22 +38,6 @@ beforeEach(() => {
 })
 
 describe('SpinTheWheel', () => {
-  it('resets retained allocations when the room session changes or ends', () => {
-    setCurrentRoom('first-room', 'First team')
-    expect(
-      allocateRoomParticipantColours(['Alex'], { Alex: '#123456' }).Alex,
-    ).toBe('#123456')
-    setCurrentRoom('second-room', 'Second team')
-    expect(
-      allocateRoomParticipantColours(['Alex'], { Alex: '#abcdef' }).Alex,
-    ).toBe('#abcdef')
-    clearCurrentRoom()
-    setCurrentRoom('second-room', 'Second team')
-    expect(
-      allocateRoomParticipantColours(['Alex'], { Alex: '#654321' }).Alex,
-    ).toBe('#654321')
-  })
-
   it('keeps sidebar and wheel colours aligned throughout participant changes', async () => {
     setCurrentRoom('colour-room', 'Team')
     const players = { alex: { user: 'Alex', color: '#123456' } }
@@ -157,28 +137,36 @@ describe('SpinTheWheel', () => {
     expect(spinnerApi.spinWheel).not.toHaveBeenCalled()
   })
 
-  it('combines unique room and manual participants while preserving assigned colours', () => {
+  it('gives everyone in the room a slice in their server colour, then new manual names', () => {
     const wrapper = mount(SpinTheWheel, {
       props: {
         players: {
           alex: { user: 'Alex', color: '#123456' },
-          duplicate: { user: 'Alex', color: '#123456' },
+          otherAlex: { user: 'Alex', color: '#fedcba' },
           sam: { user: 'Sam', color: '#abcdef' },
           empty: { user: '' },
         },
-        manualNames: ['Alex', 'Guest'],
+        manualNames: ['alex', 'Guest', 'Guest'],
       },
     })
     const slices = wrapper
       .getComponent({ name: 'VueWheelSpinner' })
       .props('slices')
 
-    expect(slices.map((slice) => slice.text)).toEqual(['Alex', 'Sam', 'Guest'])
-    expect(slices[0].color).toBe('#123456')
-    expect(slices[1].color).toBe('#abcdef')
+    expect(slices.map((slice) => slice.text)).toEqual([
+      'Alex',
+      'Alex',
+      'Sam',
+      'Guest',
+    ])
+    expect(slices.slice(0, 3).map((slice) => slice.color)).toEqual([
+      '#123456',
+      '#fedcba',
+      '#abcdef',
+    ])
     expect(slices[0].textColor).toBe('#ffffff')
-    expect(slices[1].textColor).toBe('#000000')
-    expect(new Set(slices.map((slice) => slice.color)).size).toBe(3)
+    expect(slices[2].textColor).toBe('#000000')
+    expect(new Set(slices.map((slice) => slice.color)).size).toBe(4)
     expect(wrapper.get('.spin-button').element.disabled).toBe(false)
   })
 

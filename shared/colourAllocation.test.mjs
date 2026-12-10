@@ -1,11 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { brandColours, extractBrandColours } from './brandColours.mjs'
-import {
-  allocateParticipantColours,
-  generateUniqueColour,
-  prohibitedColours,
-} from './colourAllocation.mjs'
+import { generateUniqueColour, prohibitedColours } from './colourAllocation.mjs'
 
 test('derives forbidden colours from CSS tokens without duplicates', () => {
   assert.deepEqual(prohibitedColours, brandColours)
@@ -55,13 +51,6 @@ test('allows colours used only in transparent brand tokens', (context) => {
 
   assert.equal(generateUniqueColour(new Set()), '#0e216d')
   assert.equal(generateUniqueColour(new Set()), '#000000')
-  assert.deepEqual(
-    allocateParticipantColours(['Alex', 'Sam'], {
-      Alex: '#0e216d',
-      Sam: '#000000',
-    }),
-    { Alex: '#0e216d', Sam: '#000000' },
-  )
 })
 
 test('regenerates every forbidden brand colour and taken colour', (context) => {
@@ -74,16 +63,4 @@ test('regenerates every forbidden brand colour and taken colour', (context) => {
 
   assert.equal(generateUniqueColour(new Set(['#ABCDEF'])), '#123456')
   assert.equal(candidates.length, 0)
-})
-
-test('replaces forbidden assignments while retaining allowed colours', (context) => {
-  context.mock.method(Math, 'random', () => 0x123456 / 0x1000000)
-
-  assert.deepEqual(
-    allocateParticipantColours(['Alex', 'Sam'], {
-      Alex: '#B0E454',
-      Sam: '#ABCDEF',
-    }),
-    { Alex: '#123456', Sam: '#abcdef' },
-  )
 })

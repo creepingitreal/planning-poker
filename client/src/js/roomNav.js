@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue'
-import { allocateParticipantColours } from '../../../shared/colourAllocation.mjs'
+import { generateUniqueColour } from '../../../shared/colourAllocation.mjs'
 
 // Shared between Room.vue, App.vue and Layout.vue so the tool tabs can render as a
 // full-width subnav directly under the main site nav, rather than being
@@ -13,19 +13,30 @@ export const wheelManualNames = ref([])
 export const currentRoom = ref({ roomId: '', roomName: '' })
 
 let colourRoomId = null
-let participantColours = {}
+let manualColours = {}
 
-export const allocateRoomParticipantColours = (names, assignedColours = {}) => {
+// The server colours everyone in the room. Names added by hand (for the wheel)
+// aren't known to the server, so they get a client colour that avoids the
+// room's colours and stays the same for the rest of the room session.
+export const allocateManualNameColours = (names, reservedColours = []) => {
   if (colourRoomId !== currentRoom.value.roomId) {
     colourRoomId = currentRoom.value.roomId
-    participantColours = {}
+    manualColours = {}
   }
 
-  participantColours = allocateParticipantColours(
-    [...new Set([...Object.keys(participantColours), ...names])],
-    { ...assignedColours, ...participantColours },
+  const reserved = new Set(
+    reservedColours.filter(Boolean).map((colour) => colour.toLowerCase()),
   )
-  return participantColours
+  for (const name of names) {
+    if (!manualColours[name] || reserved.has(manualColours[name])) {
+      manualColours[name] = generateUniqueColour([
+        ...reserved,
+        ...Object.values(manualColours),
+      ])
+    }
+  }
+
+  return Object.fromEntries(names.map((name) => [name, manualColours[name]]))
 }
 
 export const setCurrentRoom = (roomId, roomName) => {
@@ -41,7 +52,7 @@ export const clearCurrentRoom = () => {
   roomPlayers.value = {}
   wheelManualNames.value = []
   colourRoomId = null
-  participantColours = {}
+  manualColours = {}
 }
 
 export const TOOLS = ['poker', 'retro', 'wheel']
