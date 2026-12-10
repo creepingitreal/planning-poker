@@ -4,7 +4,8 @@
   gap: 20px;
   width: 100%;
   flex: 1 1 auto;
-  min-height: 0;
+  /* Keep a column viewport when the toolbar wraps on short screens. */
+  min-height: 420px;
   /* Matches the nav bar's top padding. */
   padding-bottom: 30px;
 
