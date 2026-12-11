@@ -24,6 +24,7 @@ server on the backend.
 - **Collaborative retrospectives** – Share a live retro board, reveal cards together, and use the built-in timer.
 - **Flexible retro boards** – Add up to 10 boards, or delete a board after confirmation; deleting a board also deletes its cards.
 - **Retro card stacks** – Group revealed cards with drag and drop, click any card in a stack to bring it to the front, and unstack by dragging back onto the board.
+- **Action item ownership** – Assign revealed Action Items cards to a participant or a custom name; Action Items cannot be stacked.
 - **Responsive retro layout** – Up to three boards fill a full-height row on wide screens; adding a fourth wraps boards into shorter rows. Smaller screens use fewer columns.
 
 ---
@@ -47,7 +48,7 @@ planning-poker/
 │   ├── src/
 │   │   ├── components/        # Atomic design: each component folder has .vue, .css, .spec.js
 │   │   │   ├── atoms/         # Icon, Vote
-│   │   │   ├── molecules/     # ButtonSection, RetroCard, RetroTimer, SubNav, SidePanelContent, MessageModal
+│   │   │   ├── molecules/     # ButtonSection, RetroCard, ActionItemAssignee, RetroTimer, SubNav, SidePanelContent, MessageModal
 │   │   │   ├── organisms/     # Poker, RetroBoard, SpinTheWheel, Users, NavBar, SidePanel
 │   │   │   ├── templates/     # Layout (side panel, nav bar, router view)
 │   │   │   └── pages/         # JoinRoom, Dashboard, Room (route components)
@@ -140,6 +141,11 @@ after the final board to add boards, up to 10 total. Delete a board with its
 delete button and confirm; the board and all its cards are removed. The final
 board can also be deleted, after which the empty state lets you add boards again.
 
+On revealed **Action Items** cards, use the owner icon to assign a room
+participant or enter a custom name. The server broadcasts the assignment to
+everyone in the room; use the unassign control to clear it. Action Items cards
+cannot be stacked.
+
 On wide screens, up to three boards share a full-height row; adding a fourth
 wraps boards into shorter rows. The layout uses two columns from 640 px and one
 below 640 px, with additional rows available by scrolling.
@@ -197,6 +203,7 @@ Suggested first pass sequence:
 | `deleteCard`        | Client → Server | Delete the participant's card                                        |
 | `likeCard`          | Client → Server | Add a like to a revealed card                                        |
 | `unlikeCard`        | Client → Server | Remove one of the participant's likes                                |
+| `assignCard`        | Client → Server | Assign or unassign a revealed Action Items card                      |
 | `stackCard`         | Client → Server | Stack a revealed card on another card in the same board              |
 | `unstackCard`       | Client → Server | Remove a card from its stack                                         |
 | `bringCardToFront`  | Client → Server | Move a stacked card to the front                                     |

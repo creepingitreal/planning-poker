@@ -40,30 +40,33 @@
 
     <slot />
 
-    <div v-if="showLike" class="card-like-controls">
-      <button
-        v-if="myLikes > 0"
-        type="button"
-        class="card-unlike-button"
-        aria-label="Remove one of your likes"
-        title="Remove one of your likes"
-        @click="unlikeCard"
-      >
-        <span aria-hidden="true">♡</span>
-      </button>
-      <button
-        type="button"
-        class="card-like-button"
-        :class="{ liked: myLikes > 0 }"
-        :aria-label="likeLabel"
-        :title="likeLabel"
-        @click="likeCard"
-      >
-        <span class="card-like-heart" aria-hidden="true">{{
-          myLikes > 0 ? '♥' : '♡'
-        }}</span>
-        <span>{{ likes }}</span>
-      </button>
+    <div v-if="showLike || $slots.footerAction" class="card-footer-controls">
+      <slot name="footer-action" />
+      <div v-if="showLike" class="card-like-controls">
+        <button
+          v-if="myLikes > 0"
+          type="button"
+          class="card-unlike-button"
+          aria-label="Remove one of your likes"
+          title="Remove one of your likes"
+          @click="unlikeCard"
+        >
+          <span aria-hidden="true">♡</span>
+        </button>
+        <button
+          type="button"
+          class="card-like-button"
+          :class="{ liked: myLikes > 0 }"
+          :aria-label="likeLabel"
+          :title="likeLabel"
+          @click="likeCard"
+        >
+          <span class="card-like-heart" aria-hidden="true">{{
+            myLikes > 0 ? '♥' : '♡'
+          }}</span>
+          <span>{{ likes }}</span>
+        </button>
+      </div>
     </div>
   </component>
 </template>

@@ -155,6 +155,11 @@ in the board area; additional rows scroll. Board changes are sent to the server
 over Socket.IO and broadcast to room participants. Room state is in memory, so
 restarting the server clears active rooms.
 
+Revealed cards on the **Action Items** board can be assigned to a room
+participant or a custom name with the owner control. Assignments are server
+authoritative and visible to all room participants; use the unassign control to
+clear an owner. Action Items cards cannot be stacked.
+
 ## Component Tests
 
 Run these commands from `client/`:

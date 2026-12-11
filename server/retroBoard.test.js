@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
+  assignCard,
   DEFAULT_TIMER_DURATION,
   MAX_TIMER_DURATION,
   addCard,
@@ -53,6 +54,7 @@ test('addCard trims text and records the author', () => {
   assert.equal(card.text, 'Shipped it')
   assert.equal(card.authorId, 'alex')
   assert.equal(card.color, '#111111')
+  assert.equal(card.assignee, null)
   assert.match(card.id, /^card-/)
 })
 
@@ -102,19 +104,66 @@ test('only the author can edit or delete a card', () => {
   assert.equal(deleteCard(board, alex, { cardId: card.id }), false)
 })
 
+test('only revealed action items accept a bounded assignee or null', () => {
+  const board = newRetroBoard()
+  addCard(board, alex, { columnId: 'action-items', text: 'Send follow-up' })
+  addCard(board, sam, { columnId: 'to-improve', text: 'Other card' })
+  const [actionCard, otherCard] = board.cards
+
+  assert.equal(
+    assignCard(board, { cardId: actionCard.id, assignee: 'Alex' }),
+    false,
+  )
+  setBoardRevealed(board, true)
+  assert.equal(
+    assignCard(board, { cardId: otherCard.id, assignee: 'Alex' }),
+    false,
+  )
+  assert.equal(
+    assignCard(board, { cardId: 'missing', assignee: 'Alex' }),
+    false,
+  )
+
+  assert.equal(
+    assignCard(board, { cardId: actionCard.id, assignee: '  Alex  ' }),
+    true,
+  )
+  assert.equal(actionCard.assignee, 'Alex')
+  for (const assignee of ['', '  ', 'x'.repeat(41), 5, {}]) {
+    assert.equal(assignCard(board, { cardId: actionCard.id, assignee }), false)
+    assert.equal(actionCard.assignee, 'Alex')
+  }
+
+  assert.equal(
+    assignCard(board, { cardId: actionCard.id, assignee: null }),
+    true,
+  )
+  assert.equal(actionCard.assignee, null)
+})
+
 test('participants can stack revealed cards in one column and merge stacks', () => {
   const board = newRetroBoard()
   addCard(board, alex, { columnId: 'went-well', text: 'First' })
   addCard(board, sam, { columnId: 'went-well', text: 'Second' })
   addCard(board, alex, { columnId: 'went-well', text: 'Third' })
   addCard(board, alex, { columnId: 'to-improve', text: 'Different column' })
-  const [first, second, third, otherColumn] = board.cards
+  addCard(board, sam, { columnId: 'action-items', text: 'Action item' })
+  const [first, second, third, otherColumn, actionItem] = board.cards
 
   assert.equal(
     stackCards(board, { cardId: first.id, targetCardId: second.id }),
     false,
   )
   setBoardRevealed(board, true)
+  assert.equal(
+    stackCards(board, { cardId: actionItem.id, targetCardId: first.id }),
+    false,
+  )
+  assert.equal(
+    stackCards(board, { cardId: first.id, targetCardId: actionItem.id }),
+    false,
+  )
+  assert.equal(actionItem.stackId, undefined)
   assert.equal(
     stackCards(board, { cardId: first.id, targetCardId: second.id }),
     true,
@@ -343,6 +392,19 @@ test('card colour falls back to the author lookup, then null', () => {
     '#abcdef',
   )
   assert.equal(boardForParticipant(board, 'sam').cards[0].color, null)
+})
+
+test('assignees are shared only for revealed action items', () => {
+  const board = newRetroBoard()
+  addCard(board, alex, { columnId: 'action-items', text: 'Send follow-up' })
+  const [card] = board.cards
+
+  assert.equal('assignee' in boardForParticipant(board, 'sam').cards[0], false)
+  setBoardRevealed(board, true)
+  assignCard(board, { cardId: card.id, assignee: 'Alex' })
+  assert.equal(boardForParticipant(board, 'sam').cards[0].assignee, 'Alex')
+  setBoardRevealed(board, false)
+  assert.equal('assignee' in boardForParticipant(board, 'sam').cards[0], false)
 })
 
 test('the timer starts only when stopped with time left', () => {

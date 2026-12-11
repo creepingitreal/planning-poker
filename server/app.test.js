@@ -128,6 +128,49 @@ test('members can edit, like and clear the board', async () => {
   assert.equal(board.revealed, false)
 })
 
+test('members can assign revealed action items and outsiders are ignored', async () => {
+  await start()
+  const { host, guest, roomId } = await roomWithGuest()
+  const stranger = await harness.connect()
+
+  host.emit('addCard', {
+    roomId,
+    columnId: 'action-items',
+    text: 'Send follow-up',
+  })
+  await settledEvent(guest, 'updateBoard')
+  const [{ id: cardId }] = harness.state.rooms.get(roomId).board.cards
+
+  guest.emit('assignCard', { roomId, cardId, assignee: 'Alex' })
+  assert.equal(await settledEvent(host, 'updateBoard'), undefined)
+  assert.equal(harness.state.rooms.get(roomId).board.cards[0].assignee, null)
+
+  guest.emit('revealCards', { roomId, visibility: true })
+  await settledEvent(host, 'updateBoard')
+
+  const hiddenRequest = settledEvent(host, 'updateBoard')
+  stranger.emit('assignCard', { roomId, cardId, assignee: 'Outside' })
+  assert.equal(await hiddenRequest, undefined)
+
+  const hostUpdate = nextEvent(host, 'updateBoard')
+  const guestUpdate = nextEvent(guest, 'updateBoard')
+  guest.emit('assignCard', { roomId, cardId, assignee: '  Alex  ' })
+  const [{ board: hostBoard }, { board: guestBoard }] = await Promise.all([
+    hostUpdate,
+    guestUpdate,
+  ])
+  assert.equal(hostBoard.cards[0].assignee, 'Alex')
+  assert.equal(guestBoard.cards[0].assignee, 'Alex')
+
+  const cleared = nextEvent(host, 'updateBoard')
+  guest.emit('assignCard', { roomId, cardId, assignee: null })
+  assert.equal((await cleared).board.cards[0].assignee, null)
+
+  const boardCleared = nextEvent(host, 'updateBoard')
+  guest.emit('clearBoard', { roomId })
+  assert.deepEqual((await boardCleared).board.cards, [])
+})
+
 test('members can stack revealed cards and receive the shared stack state', async () => {
   await start()
   const { host, guest, roomId } = await roomWithGuest()

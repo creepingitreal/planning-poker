@@ -184,6 +184,23 @@
                       class="retro-card-placeholder"
                     ></span>
                     <span v-else class="card-text">{{ card.text }}</span>
+                    <template
+                      v-if="
+                        board.revealed &&
+                        card.columnId === ACTION_ITEMS_COLUMN_ID &&
+                        !card.hidden &&
+                        (!group.stackId || index === group.cards.length - 1)
+                      "
+                      #footer-action
+                    >
+                      <ActionItemAssignee
+                        :card-id="card.id"
+                        :card-text="card.text ?? ''"
+                        :assignee="card.assignee ?? null"
+                        :participants="roomParticipants"
+                        @assign="assignActionItem(card.id, $event)"
+                      />
+                    </template>
                   </RetroCard>
                 </div>
               </TransitionGroup>
@@ -291,6 +308,7 @@ import {
   ref,
   watch,
 } from 'vue'
+import ActionItemAssignee from '../../molecules/ActionItemAssignee/ActionItemAssignee.vue'
 import RetroCard from '../../molecules/RetroCard/RetroCard.vue'
 import RetroTimer from '../../molecules/RetroTimer/RetroTimer.vue'
 import {
@@ -325,6 +343,7 @@ const emit = defineEmits([
   'set-timer',
 ])
 
+const ACTION_ITEMS_COLUMN_ID = 'action-items'
 const newCardText = reactive({})
 // { columnId, cardId } — cardId is null while composing a new card.
 const composer = ref(null)
@@ -380,7 +399,7 @@ const cardActionButtons = [
 ]
 const editingCardButton = {
   ...cardActionButtons[0],
-  class: 'icon-btn-edit is-editing',
+  class: 'icon-btn-edit is-active',
   label: 'Editing card',
   title: 'Being edited',
 }
@@ -407,6 +426,12 @@ const minCardFontSize = 10
 let cardsListObserver = null
 
 const myColor = computed(() => props.players?.[socket.id]?.color ?? null)
+const roomParticipants = computed(() =>
+  Object.entries(props.players ?? {}).flatMap(([id, player]) => {
+    const name = typeof player?.user === 'string' ? player.user.trim() : ''
+    return name ? [{ id, name }] : []
+  }),
+)
 
 const boardRows = computed(() => {
   const columns = props.board?.columns ?? []
@@ -457,7 +482,10 @@ const stackCardStyle = (group, index) => {
         : `calc(100% - ${index * STACK_CARD_WIDTH_OFFSET}px)`,
   }
 }
-const canStack = (card) => Boolean(props.board?.revealed && !card.hidden)
+const canStack = (card) =>
+  Boolean(
+    props.board?.revealed && !card.hidden && card.columnId !== 'action-items',
+  )
 const stackCardKeyShortcuts = (card) =>
   card.stackId ? 'Enter Space Escape U F' : 'Enter Space Escape'
 const stackCardAccessibleLabel = (card, group) => {
@@ -600,6 +628,14 @@ const likeCard = (cardId) => {
 
 const unlikeCard = (cardId) => {
   socket.emit('unlikeCard', { roomId: props.room.roomId, cardId })
+}
+
+const assignActionItem = (cardId, assignee) => {
+  socket.emit('assignCard', {
+    roomId: props.room.roomId,
+    cardId,
+    assignee,
+  })
 }
 
 const selectCardToStack = (card) => {

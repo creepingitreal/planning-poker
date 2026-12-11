@@ -132,6 +132,25 @@ describe('RetroCard', () => {
     expect(wrapper.emitted('activate')).toHaveLength(1)
   })
 
+  it('places custom footer actions inline with the like controls', () => {
+    const wrapper = mount(RetroCard, {
+      props: { likes: 2 },
+      slots: {
+        'footer-action': '<button class="owner-control">Assign owner</button>',
+      },
+    })
+    const footer = wrapper.get('.card-footer-controls')
+
+    expect(footer.find('.owner-control').exists()).toBe(true)
+    expect(footer.find('.card-like-controls').exists()).toBe(true)
+    expect(footer.element.firstElementChild).toBe(
+      footer.find('.owner-control').element,
+    )
+    expect(footer.element.lastElementChild).toBe(
+      footer.find('.card-like-controls').element,
+    )
+  })
+
   it('renders an SVG icon for tool buttons that name one', async () => {
     const wrapper = mount(RetroCard, {
       props: {

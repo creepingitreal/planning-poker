@@ -2,9 +2,9 @@
 
 ## Status
 
-Board management, card stacking, and the latest layout refinements are
-implemented on `feat/retro-features` and pushed to GitHub (`origin`). The latest
-feature commits are `b835c54` and `4502879`.
+Board management, card stacking, responsive layout refinements, and
+server-authoritative Action Item ownership are implemented on
+`feat/retro-features` and pushed to `origin`.
 
 ## Delivered behaviour
 
@@ -21,6 +21,10 @@ feature commits are `b835c54` and `4502879`.
   board. Each higher card is inset on both sides, and the exposed layers remain
   clickable. Clicking a card (or pressing `F` when focused) brings it to the
   front; dragging it onto empty space in its board un-stacks it.
+- Revealed cards on the **Action Items** board can be assigned to a room
+  participant or a custom name, and unassigned later. Assignments are
+  server-authoritative and broadcast to room participants. Action Items cards
+  cannot be stacked.
 - Only the front card in a stack shows likes. Deleting a card requires compact
   confirmation.
 
@@ -28,24 +32,53 @@ feature commits are `b835c54` and `4502879`.
 
 - `client/src/components/organisms/RetroBoard/RetroBoard.vue` owns the add and
   delete controls, stack interactions, and emits the corresponding socket
-  intents (`addColumn`, `deleteColumn`, `stackCard`, `unstackCard`, and
-  `bringCardToFront`).
+  intents (`addColumn`, `deleteColumn`, `stackCard`, `unstackCard`,
+  `bringCardToFront`, and `assignCard`).
+- `client/src/components/molecules/ActionItemAssignee/ActionItemAssignee.vue`
+  provides the accessible owner picker for revealed Action Items cards.
 - `client/src/components/organisms/RetroBoard/retro-board.css` defines the
   responsive grid, deck layers, hover/focus feedback, and overflow scrolling.
 - `server/retro.js` validates room membership and broadcasts board updates.
-- `server/retroBoard.js` contains board operations, including the 10-board cap
-  and removal of cards when their board is deleted.
+- `server/retroBoard.js` contains board operations, including the 10-board cap,
+  Action Item assignment validation, stackability rules, and removal of cards
+  when their board is deleted.
 - `shared/retroDefaults.mjs` defines the default boards and shared board limit.
 
 The server is authoritative: clients emit intent, and participants receive
 server-generated `updateBoard` state. Room data is held in memory; restarting
 the server clears active rooms.
 
+## Planned follow-up
+
+These are proposed enhancements and are not implemented yet:
+
+- **Refresh the dashboard design.** Revisit the dashboard icons and visual
+  style; the current icons feel generic and AI-generated.
+- **Expand a revealed board.** Let participants click a board after cards are
+  revealed to open it in a modal over the retro content, with a backdrop, so
+  they can inspect all cards on that board.
+- **Suggest board names.** When adding a board, show selectable suggested names,
+  including **Went Well**, **To Improve**, and **Action Items**. Keep an
+  **Action Items** board available for the AI enhancements below.
+- **Summarise the retro with AI.** Add a **Summarise Retro Session** action.
+  Show the result in a box above the boards, with an icon-only copy button. The
+  summary should cover highs and lows and list action items with owners,
+  grouped by owner.
+- **Suggest action items with AI.** Generate possible Action Items from the
+  retrospective discussion and provide a **Suggest Items** action on the
+  **Action Items** board. Show relevant suggestions, or **No action items
+  identified** when none are found. Let participants select individual
+  suggestions or all suggestions, then accept them to add the selected items
+  to the board. After items are added, show a fading toast prompting
+  participants to assign responsibility.
+
+AI provider, privacy/data handling, and error/loading behaviour still need to
+be decided before implementation.
+
 ## Verification
 
-The latest UI changes passed all 218 client tests, the production build, and
-Prettier. The server-authoritative stack operations passed the 92-test server
-suite when implemented.
+The client suite has 228 passing tests and the production build passes. The
+server suite has 95 passing tests and the shared suite has 18 passing tests.
 
 For local verification:
 
