@@ -6,6 +6,7 @@ import {
   addCard,
   addColumn,
   boardForParticipant,
+  bringCardToFront,
   deleteCard,
   deleteColumn,
   editCard,
@@ -15,8 +16,10 @@ import {
   pauseTimer,
   resetTimer,
   setBoardRevealed,
+  stackCards,
   startTimer,
   tickTimer,
+  unstackCard,
   unlikeCard,
   updateColumnTitle,
 } from './retroBoard.js'
@@ -97,6 +100,100 @@ test('only the author can edit or delete a card', () => {
   assert.equal(deleteCard(board, alex, { cardId: card.id }), true)
   assert.deepEqual(board.cards, [])
   assert.equal(deleteCard(board, alex, { cardId: card.id }), false)
+})
+
+test('participants can stack revealed cards in one column and merge stacks', () => {
+  const board = newRetroBoard()
+  addCard(board, alex, { columnId: 'went-well', text: 'First' })
+  addCard(board, sam, { columnId: 'went-well', text: 'Second' })
+  addCard(board, alex, { columnId: 'went-well', text: 'Third' })
+  addCard(board, alex, { columnId: 'to-improve', text: 'Different column' })
+  const [first, second, third, otherColumn] = board.cards
+
+  assert.equal(
+    stackCards(board, { cardId: first.id, targetCardId: second.id }),
+    false,
+  )
+  setBoardRevealed(board, true)
+  assert.equal(
+    stackCards(board, { cardId: first.id, targetCardId: second.id }),
+    true,
+  )
+  assert.ok(first.stackId)
+  assert.equal(first.stackId, second.stackId)
+  assert.equal(
+    stackCards(board, { cardId: third.id, targetCardId: first.id }),
+    true,
+  )
+  assert.equal(third.stackId, first.stackId)
+  assert.equal(second.stackId, first.stackId)
+  assert.equal(
+    stackCards(board, { cardId: first.id, targetCardId: first.id }),
+    false,
+  )
+  assert.equal(
+    stackCards(board, { cardId: first.id, targetCardId: otherColumn.id }),
+    false,
+  )
+  assert.equal(
+    stackCards(board, { cardId: 'missing', targetCardId: second.id }),
+    false,
+  )
+})
+
+test('participants can unstack one revealed card and dissolve singleton groups', () => {
+  const board = newRetroBoard()
+  addCard(board, alex, { columnId: 'went-well', text: 'First' })
+  addCard(board, sam, { columnId: 'went-well', text: 'Second' })
+  const [first, second] = board.cards
+
+  assert.equal(unstackCard(board, { cardId: first.id }), false)
+  setBoardRevealed(board, true)
+  assert.equal(
+    stackCards(board, { cardId: first.id, targetCardId: second.id }),
+    true,
+  )
+  assert.equal(unstackCard(board, { cardId: first.id }), true)
+  assert.equal(first.stackId, undefined)
+  assert.equal(second.stackId, undefined)
+  assert.equal(unstackCard(board, { cardId: first.id }), false)
+})
+
+test('participants can bring a card to the front of its stack', () => {
+  const board = newRetroBoard()
+  addCard(board, alex, { columnId: 'went-well', text: 'First' })
+  addCard(board, sam, { columnId: 'went-well', text: 'Second' })
+  addCard(board, alex, { columnId: 'went-well', text: 'Third' })
+  addCard(board, alex, { columnId: 'to-improve', text: 'Other board' })
+  const [first, second, third, otherBoard] = board.cards
+
+  assert.equal(bringCardToFront(board, { cardId: first.id }), false)
+  setBoardRevealed(board, true)
+  stackCards(board, { cardId: first.id, targetCardId: second.id })
+  stackCards(board, { cardId: third.id, targetCardId: first.id })
+
+  assert.equal(bringCardToFront(board, { cardId: first.id }), true)
+  assert.deepEqual(board.cards, [second, third, first, otherBoard])
+  assert.equal(bringCardToFront(board, { cardId: first.id }), false)
+  assert.equal(bringCardToFront(board, { cardId: otherBoard.id }), false)
+})
+
+test('deleting a card removes a singleton stack and hides stack membership until reveal', () => {
+  const board = newRetroBoard()
+  addCard(board, alex, { columnId: 'went-well', text: 'First' })
+  addCard(board, sam, { columnId: 'went-well', text: 'Second' })
+  const [first, second] = board.cards
+  setBoardRevealed(board, true)
+  stackCards(board, { cardId: first.id, targetCardId: second.id })
+
+  assert.equal(
+    boardForParticipant(board, 'alex').cards[0].stackId,
+    first.stackId,
+  )
+  setBoardRevealed(board, false)
+  assert.equal('stackId' in boardForParticipant(board, 'alex').cards[0], false)
+  assert.equal(deleteCard(board, sam, { cardId: second.id }), true)
+  assert.equal(first.stackId, undefined)
 })
 
 test('column titles are trimmed and bounded', () => {

@@ -128,6 +128,88 @@ test('members can edit, like and clear the board', async () => {
   assert.equal(board.revealed, false)
 })
 
+test('members can stack revealed cards and receive the shared stack state', async () => {
+  await start()
+  const { host, guest, roomId } = await roomWithGuest()
+  const cardsUpdated = Promise.all([
+    settledEvent(host, 'updateBoard'),
+    settledEvent(guest, 'updateBoard'),
+  ])
+  host.emit('addCard', { roomId, columnId: 'went-well', text: 'First' })
+  guest.emit('addCard', { roomId, columnId: 'went-well', text: 'Second' })
+  await cardsUpdated
+  const cards = harness.state.rooms.get(roomId).board.cards
+  const [first, second] = cards
+  guest.emit('revealCards', { roomId, visibility: true })
+  await settledEvent(host, 'updateBoard')
+
+  const hostUpdate = nextEvent(host, 'updateBoard')
+  const guestUpdate = nextEvent(guest, 'updateBoard')
+  guest.emit('stackCard', {
+    roomId,
+    cardId: first.id,
+    targetCardId: second.id,
+  })
+
+  const [{ board: hostBoard }, { board: guestBoard }] = await Promise.all([
+    hostUpdate,
+    guestUpdate,
+  ])
+  assert.equal(hostBoard.cards[0].stackId, hostBoard.cards[1].stackId)
+  assert.equal(guestBoard.cards[0].stackId, guestBoard.cards[1].stackId)
+
+  const frontUpdate = nextEvent(guest, 'updateBoard')
+  guest.emit('bringCardToFront', { roomId, cardId: first.id })
+  const { board: frontBoard } = await frontUpdate
+  assert.equal(frontBoard.cards.at(-1).id, first.id)
+
+  const unstackedUpdate = nextEvent(guest, 'updateBoard')
+  guest.emit('unstackCard', { roomId, cardId: first.id })
+  const { board: unstackedBoard } = await unstackedUpdate
+  assert.equal(unstackedBoard.cards[0].stackId, undefined)
+  assert.equal(unstackedBoard.cards[1].stackId, undefined)
+})
+
+test('unrevealed, cross-column, and outsider stack requests are ignored', async () => {
+  await start()
+  const { host, roomId } = await roomWithGuest()
+  const stranger = await harness.connect()
+  host.emit('addCard', { roomId, columnId: 'went-well', text: 'First' })
+  host.emit('addCard', { roomId, columnId: 'to-improve', text: 'Second' })
+  await settledEvent(host, 'updateBoard')
+  const [first, second] = harness.state.rooms.get(roomId).board.cards
+
+  host.emit('stackCard', {
+    roomId,
+    cardId: first.id,
+    targetCardId: second.id,
+  })
+  stranger.emit('revealCards', { roomId, visibility: true })
+  stranger.emit('stackCard', {
+    roomId,
+    cardId: first.id,
+    targetCardId: second.id,
+  })
+  assert.equal(await settledEvent(host, 'updateBoard'), undefined)
+  assert.equal(
+    harness.state.rooms.get(roomId).board.cards[0].stackId,
+    undefined,
+  )
+
+  host.emit('revealCards', { roomId, visibility: true })
+  await settledEvent(host, 'updateBoard')
+  host.emit('stackCard', {
+    roomId,
+    cardId: first.id,
+    targetCardId: second.id,
+  })
+  assert.equal(await settledEvent(host, 'updateBoard'), undefined)
+  assert.equal(
+    harness.state.rooms.get(roomId).board.cards[0].stackId,
+    undefined,
+  )
+})
+
 test('members can delete boards and their cards', async () => {
   await start()
   const { host, guest, roomId } = await roomWithGuest()

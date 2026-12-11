@@ -8,6 +8,7 @@ import {
   addCard,
   addColumn,
   boardForParticipant,
+  bringCardToFront,
   deleteCard,
   deleteColumn,
   editCard,
@@ -16,8 +17,10 @@ import {
   pauseTimer,
   resetTimer,
   setBoardRevealed,
+  stackCards,
   startTimer,
   tickTimer,
+  unstackCard,
   unlikeCard,
   updateColumnTitle,
 } from './retroBoard.js'
@@ -68,6 +71,13 @@ export const registerRetroHandlers = (
   )
   onBoard('deleteCard', ({ room, participant }, payload) =>
     deleteCard(room.board, participant, payload),
+  )
+  onBoard('stackCard', ({ room }, payload) => stackCards(room.board, payload))
+  onBoard('bringCardToFront', ({ room }, payload) =>
+    bringCardToFront(room.board, payload),
+  )
+  onBoard('unstackCard', ({ room }, payload) =>
+    unstackCard(room.board, payload),
   )
   onBoard('likeCard', ({ room, participant }, payload) =>
     likeCard(room.board, participant, payload),

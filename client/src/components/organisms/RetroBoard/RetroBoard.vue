@@ -31,6 +31,17 @@
         @dismiss="boardToDelete = null"
         @confirm="confirmDeleteColumn"
       />
+      <MessageModal
+        compact
+        :open="cardToDelete !== null"
+        title="Delete card?"
+        message="This card will be permanently removed from the board."
+        variant="warning"
+        close-label="Cancel"
+        confirm-label="Delete card"
+        @dismiss="cardToDelete = null"
+        @confirm="confirmDeleteCard"
+      />
       <RetroTimer
         :timer="timer"
         @start="emit('start-timer')"
@@ -39,6 +50,9 @@
         @set="emit('set-timer', $event)"
       />
     </div>
+    <p v-if="stackStatus" class="stack-status" role="status" aria-live="polite">
+      {{ stackStatus }}
+    </p>
 
     <div class="columns-container">
       <div v-if="board.columns.length === 0" class="empty-board-state">
@@ -90,7 +104,13 @@
 
             <div
               class="cards-list"
+              :class="{
+                'cards-list-drop-target': dropZoneColumnId === column.id,
+              }"
               :ref="(element) => setCardsList(column.id, element)"
+              @dragover.prevent="setBoardDropTarget($event, column.id)"
+              @dragleave="clearBoardDropTarget($event, column.id)"
+              @drop.prevent="unstackOnBoard($event, column.id)"
             >
               <TransitionGroup
                 tag="div"
@@ -102,31 +122,73 @@
                 "
                 @before-leave="pinLeavingCard"
               >
-                <RetroCard
-                  v-for="card in cardsForColumn(column.id)"
-                  :key="card.id"
-                  :data-card-id="card.id"
-                  row
-                  :class="{
-                    'retro-card-expanded': board.revealed && !card.hidden,
-                  }"
-                  :hidden="card.hidden"
-                  :color="card.color"
-                  :icon-buttons="rowIconButtons(card)"
-                  :likes="card.likes"
-                  :my-likes="card.myLikes"
-                  :show-like="board.revealed && !card.hidden"
-                  @like="likeCard(card.id)"
-                  @unlike="unlikeCard(card.id)"
-                  @icon-click="(action) => handleCardAction(action, card)"
+                <div
+                  v-for="group in cardGroupsForColumn(column.id)"
+                  :key="group.id"
+                  class="retro-card-group"
+                  :class="{ 'retro-card-group-stacked': group.stackId }"
+                  :style="stackGroupStyle(group)"
                 >
-                  <span
-                    v-if="card.hidden"
-                    class="retro-card-placeholder"
-                  ></span>
-                  <span v-else class="card-text">{{ card.text }}</span>
-                </RetroCard>
+                  <RetroCard
+                    v-for="(card, index) in group.cards"
+                    :key="card.id"
+                    :data-card-id="card.id"
+                    row
+                    :role="canStack(card) ? 'group' : undefined"
+                    :tabindex="canStack(card) ? 0 : undefined"
+                    :aria-label="
+                      canStack(card)
+                        ? stackCardAccessibleLabel(card, group)
+                        : undefined
+                    "
+                    :aria-keyshortcuts="
+                      canStack(card) ? stackCardKeyShortcuts(card) : undefined
+                    "
+                    :draggable="canStack(card)"
+                    :style="stackCardStyle(group, index)"
+                    :class="{
+                      'retro-card-expanded': board.revealed && !card.hidden,
+                      'retro-card-drop-target': dropTargetCardId === card.id,
+                    }"
+                    :hidden="card.hidden"
+                    :color="card.color"
+                    :icon-buttons="rowIconButtons(card)"
+                    :likes="card.likes"
+                    :my-likes="card.myLikes"
+                    :show-like="board.revealed && !card.hidden"
+                    @like="likeCard(card.id)"
+                    @unlike="unlikeCard(card.id)"
+                    @icon-click="(action) => handleCardAction(action, card)"
+                    @activate="bringCardToFront(card.id)"
+                    @keydown="handleCardKeydown($event, card)"
+                    @drag-start="startCardDrag($event, card)"
+                    @drag-over="setDropTarget($event, card)"
+                    @drag-leave="clearDropTarget($event, card)"
+                    @drop="dropOnCard($event, card)"
+                    @drag-end="clearDragState"
+                  >
+                    <span
+                      v-if="group.stackId && index === group.cards.length - 1"
+                      class="retro-card-stack-count"
+                      aria-hidden="true"
+                    >
+                      {{ group.cards.length }} cards
+                    </span>
+                    <span
+                      v-if="card.hidden"
+                      class="retro-card-placeholder"
+                    ></span>
+                    <span v-else class="card-text">{{ card.text }}</span>
+                  </RetroCard>
+                </div>
               </TransitionGroup>
+              <p
+                v-if="dropZoneColumnId === column.id"
+                class="retro-board-drop-hint"
+                aria-hidden="true"
+              >
+                Drop here to unstack
+              </p>
             </div>
 
             <button
@@ -267,7 +329,14 @@ const twoColumnLists = reactive({})
 const cardsListElements = {}
 const isConfirmingClear = ref(false)
 const boardToDelete = ref(null)
+const cardToDelete = ref(null)
 const boardColumnsPerRow = ref(3)
+const STACK_CARD_OFFSET = 8
+const selectedCardToStack = ref(null)
+const draggedCardId = ref(null)
+const dropTargetCardId = ref(null)
+const dropZoneColumnId = ref(null)
+const stackStatus = ref('')
 
 // Take a removed card out of the flow where it stands, so the remaining cards
 // can glide into its space while it fades out (works for both list layouts).
@@ -352,6 +421,49 @@ const addBoardGridColumn = (columnsInRow) =>
 
 const cardsForColumn = (columnId) =>
   props.board?.cards?.filter((c) => c.columnId === columnId) ?? []
+const cardGroupsForColumn = (columnId) => {
+  const groups = new Map()
+  for (const card of cardsForColumn(columnId)) {
+    const stackId = props.board?.revealed ? card.stackId : null
+    const id = stackId ? `stack:${stackId}` : `card:${card.id}`
+    if (!groups.has(id)) groups.set(id, { id, stackId, cards: [] })
+    groups.get(id).cards.push(card)
+  }
+  return [...groups.values()]
+}
+const stackGroupStyle = (group) =>
+  group.stackId
+    ? { paddingBottom: `${(group.cards.length - 1) * STACK_CARD_OFFSET}px` }
+    : {}
+const stackCardStyle = (group, index) => {
+  if (!group.stackId) return {}
+
+  const offset = (group.cards.length - index - 1) * STACK_CARD_OFFSET
+  const isFront = offset === 0
+  return {
+    position: isFront ? 'relative' : 'absolute',
+    zIndex: index + 1,
+    top: `${offset}px`,
+    left: `${offset}px`,
+    width: `calc(100% - ${offset}px)`,
+  }
+}
+const canStack = (card) => Boolean(props.board?.revealed && !card.hidden)
+const stackCardKeyShortcuts = (card) =>
+  card.stackId ? 'Enter Space Escape U F' : 'Enter Space Escape'
+const stackCardAccessibleLabel = (card, group) => {
+  const stackHint = group.stackId
+    ? `Part of a ${group.cards.length}-card stack. Click or press F to bring this card to the front. `
+    : ''
+  if (selectedCardToStack.value === card.id) {
+    return `${stackHint}Selected to stack: ${card.text}. Press Enter on another card in the same board, or Escape to cancel.`
+  }
+  return selectedCardToStack.value
+    ? `${stackHint}Stack selected card with: ${card.text}.`
+    : card.stackId
+      ? `${stackHint}Press Enter or Space to select it for stacking, or U to unstack it.`
+      : `Card: ${card.text}. Press Enter or Space to select it for stacking.`
+}
 const editingCard = computed(() => {
   const cardId = composer.value?.cardId
   if (!cardId) return null
@@ -400,7 +512,8 @@ const updateCardsListLayout = () => {
 
     stack.classList.remove('two-columns')
     const needsTwoColumns =
-      stack.children.length > 1 && stack.scrollHeight > list.clientHeight
+      stack.querySelectorAll('[data-card-id]').length > 1 &&
+      stack.scrollHeight > list.clientHeight
     stack.classList.toggle('two-columns', needsTwoColumns)
     twoColumnLists[columnId] = needsTwoColumns
   })
@@ -480,6 +593,160 @@ const unlikeCard = (cardId) => {
   socket.emit('unlikeCard', { roomId: props.room.roomId, cardId })
 }
 
+const selectCardToStack = (card) => {
+  if (!canStack(card)) return
+  if (selectedCardToStack.value === card.id) {
+    selectedCardToStack.value = null
+    stackStatus.value = ''
+    return
+  }
+  if (!selectedCardToStack.value) {
+    selectedCardToStack.value = card.id
+    stackStatus.value = 'Choose another card in the same board to stack them.'
+    return
+  }
+
+  requestStack(card.id, selectedCardToStack.value)
+}
+
+const handleCardKeydown = (event, card) => {
+  if (event.target !== event.currentTarget) return
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    selectCardToStack(card)
+  } else if (
+    event.key.toLowerCase() === 'f' &&
+    canStack(card) &&
+    card.stackId
+  ) {
+    event.preventDefault()
+    bringCardToFront(card.id)
+  } else if (event.key === 'Escape') {
+    cancelStackSelection()
+  } else if (
+    event.key.toLowerCase() === 'u' &&
+    canStack(card) &&
+    card.stackId
+  ) {
+    event.preventDefault()
+    unstackCard(card.id)
+  }
+}
+
+const requestStack = (targetCardId, cardId = selectedCardToStack.value) => {
+  const card = props.board?.cards?.find((candidate) => candidate.id === cardId)
+  const target = props.board?.cards?.find(
+    (candidate) => candidate.id === targetCardId,
+  )
+  if (!card || !target || cardId === targetCardId) return
+  if (card.columnId !== target.columnId) {
+    stackStatus.value = 'Cards can only be stacked within the same board.'
+    return
+  }
+
+  socket.emit('stackCard', {
+    roomId: props.room.roomId,
+    cardId,
+    targetCardId,
+  })
+  selectedCardToStack.value = null
+  stackStatus.value = 'Stack request sent.'
+}
+
+const unstackCard = (cardId) => {
+  socket.emit('unstackCard', {
+    roomId: props.room.roomId,
+    cardId,
+  })
+  stackStatus.value = 'Unstack request sent.'
+}
+
+const bringCardToFront = (cardId) => {
+  const card = props.board?.cards?.find((candidate) => candidate.id === cardId)
+  if (!card?.stackId || !canStack(card)) return
+
+  socket.emit('bringCardToFront', {
+    roomId: props.room.roomId,
+    cardId,
+  })
+}
+
+const startCardDrag = (event, card) => {
+  if (!canStack(card)) return
+  draggedCardId.value = card.id
+  stackStatus.value = ''
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', card.id)
+  }
+}
+
+const setDropTarget = (event, card) => {
+  if (canStack(card) && draggedCardId.value !== card.id) {
+    dropTargetCardId.value = card.id
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  }
+}
+
+const setBoardDropTarget = (event, columnId) => {
+  const cardTarget = event.target.closest?.('[data-card-id]')
+  if (cardTarget && event.currentTarget.contains(cardTarget)) return
+  const card = props.board?.cards?.find(
+    (candidate) =>
+      candidate.id ===
+      (event.dataTransfer?.getData('text/plain') || draggedCardId.value),
+  )
+  if (!card?.stackId || card.columnId !== columnId) return
+  dropZoneColumnId.value = columnId
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+}
+
+const clearDropTarget = (event, card) => {
+  if (event.currentTarget.contains(event.relatedTarget)) return
+  if (dropTargetCardId.value === card.id) dropTargetCardId.value = null
+}
+
+const clearBoardDropTarget = (event, columnId) => {
+  if (event.currentTarget.contains(event.relatedTarget)) return
+  if (dropZoneColumnId.value === columnId) dropZoneColumnId.value = null
+}
+
+const dropOnCard = (event, card) => {
+  event.stopPropagation()
+  const sourceCardId =
+    event.dataTransfer?.getData('text/plain') || draggedCardId.value
+  if (!sourceCardId || !canStack(card)) return
+  requestStack(card.id, sourceCardId)
+  clearDragState()
+}
+
+const unstackOnBoard = (event, columnId) => {
+  if (event.target.closest?.('[data-card-id]')) return
+  const cardId =
+    event.dataTransfer?.getData('text/plain') || draggedCardId.value
+  const card = props.board?.cards?.find((candidate) => candidate.id === cardId)
+  if (!card?.stackId) return
+  if (card.columnId !== columnId) {
+    stackStatus.value = 'Drop a stacked card back into its board to unstack it.'
+    clearDragState()
+    return
+  }
+  unstackCard(card.id)
+  clearDragState()
+}
+
+const clearDragState = () => {
+  draggedCardId.value = null
+  dropTargetCardId.value = null
+  dropZoneColumnId.value = null
+}
+
+const cancelStackSelection = () => {
+  if (!selectedCardToStack.value) return
+  selectedCardToStack.value = null
+  stackStatus.value = 'Card stacking cancelled.'
+}
+
 const addCard = (columnId) => {
   const text = newCardText[columnId]
   if (!text?.trim()) return
@@ -516,13 +783,30 @@ const handleCardAction = (action, card) => {
   }
 
   if (action === 'delete') {
-    deleteCard(card.id)
+    cardToDelete.value = card
   }
 }
 
 const deleteCard = (cardId) => {
   socket.emit('deleteCard', { roomId: props.room.roomId, cardId })
 }
+
+const confirmDeleteCard = () => {
+  const cardId = cardToDelete.value?.id
+  cardToDelete.value = null
+  if (cardId) deleteCard(cardId)
+}
+
+watch(
+  () =>
+    Boolean(
+      cardToDelete.value &&
+      props.board?.cards?.some((card) => card.id === cardToDelete.value.id),
+    ),
+  (cardStillExists) => {
+    if (!cardStillExists) cardToDelete.value = null
+  },
+)
 
 const updateBoardColumnsPerRow = () => {
   if (window.innerWidth >= 1024) boardColumnsPerRow.value = 3
@@ -552,6 +836,16 @@ watch(
   () => [props.board?.cards, props.board?.columns, props.board?.revealed],
   () => nextTick(updateCardsListLayout),
   { deep: true, flush: 'post' },
+)
+
+watch(
+  () => props.board?.revealed,
+  (revealed) => {
+    if (revealed) return
+    selectedCardToStack.value = null
+    stackStatus.value = ''
+    clearDragState()
+  },
 )
 
 // Revealing or hiding changes each row's height. Animate every row from its

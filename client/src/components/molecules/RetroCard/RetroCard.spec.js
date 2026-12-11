@@ -101,6 +101,37 @@ describe('RetroCard', () => {
     expect(wrapper.get('.card-text').text()).toBe('Row text')
   })
 
+  it('only enables dragging when the card is marked draggable and forwards drag events', async () => {
+    const wrapper = mount(RetroCard)
+
+    expect(wrapper.attributes('draggable')).toBeUndefined()
+    await wrapper.setProps({ draggable: true })
+    expect(wrapper.attributes('draggable')).toBe('true')
+
+    for (const event of [
+      'dragstart',
+      'dragover',
+      'dragleave',
+      'drop',
+      'dragend',
+    ]) {
+      await wrapper.trigger(event)
+    }
+    expect(wrapper.emitted('drag-start')).toHaveLength(1)
+    expect(wrapper.emitted('drag-over')).toHaveLength(1)
+    expect(wrapper.emitted('drag-leave')).toHaveLength(1)
+    expect(wrapper.emitted('drop')).toHaveLength(1)
+    expect(wrapper.emitted('drag-end')).toHaveLength(1)
+  })
+
+  it('emits activation when the card is clicked', async () => {
+    const wrapper = mount(RetroCard)
+
+    await wrapper.trigger('click')
+
+    expect(wrapper.emitted('activate')).toHaveLength(1)
+  })
+
   it('renders an SVG icon for tool buttons that name one', async () => {
     const wrapper = mount(RetroCard, {
       props: {

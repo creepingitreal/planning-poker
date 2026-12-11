@@ -134,11 +134,33 @@
   }
 
   .cards-list {
+    position: relative;
     flex: 1 1 auto;
     min-height: 40px;
     overflow-y: auto;
     /* Room for card focus outlines inside the scroll area. */
     padding: 2px;
+  }
+
+  .cards-list-drop-target {
+    border-radius: var(--radius-control);
+    box-shadow: inset 0 0 0 3px var(--color-accent);
+  }
+
+  .retro-board-drop-hint {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface-raised);
+    color: var(--color-on-surface-raised);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
   }
 
   /* Cards stack as rows; once they no longer fit the height they flow down
@@ -148,17 +170,60 @@
     display: flex;
     flex-direction: column;
     gap: var(--retro-card-gap);
+    min-height: 100%;
 
     &.two-columns {
       display: block;
       columns: 2;
       column-gap: var(--retro-card-gap);
 
-      > .retro-card {
+      > .retro-card-group {
         break-inside: avoid;
         margin-bottom: var(--retro-card-gap);
       }
     }
+  }
+
+  .retro-card-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    break-inside: avoid;
+  }
+
+  .retro-card-group-stacked {
+    position: relative;
+    display: block;
+  }
+
+  .retro-card-stack-count {
+    position: absolute;
+    top: 5px;
+    left: 8px;
+    z-index: 1;
+    padding: 2px 6px;
+    border-radius: var(--radius-control);
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-raised) 80%,
+      transparent
+    );
+    color: var(--color-on-surface-raised);
+    font-size: 0.75rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .stack-status {
+    margin: -12px 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+  }
+
+  .retro-card-drop-target {
+    z-index: 1;
+    box-shadow: inset 0 0 0 3px var(--color-accent);
   }
 
   /* Cards fade and slide in when added, fade and shrink away when removed or

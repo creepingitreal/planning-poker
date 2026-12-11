@@ -8,6 +8,13 @@
       'retro-card-row': row,
     }"
     :style="retroCardStyle"
+    :draggable="draggable ? 'true' : null"
+    @dragstart="emit('drag-start', $event)"
+    @dragover.prevent="emit('drag-over', $event)"
+    @dragleave="emit('drag-leave', $event)"
+    @drop.prevent="emit('drop', $event)"
+    @dragend="emit('drag-end', $event)"
+    @click="emit('activate', $event)"
   >
     <div v-if="iconButtons.length" class="card-actions">
       <button
@@ -100,9 +107,23 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  draggable: {
+    type: Boolean,
+    default: false,
+  },
 })
 
-const emit = defineEmits(['icon-click', 'like', 'unlike'])
+const emit = defineEmits([
+  'icon-click',
+  'like',
+  'unlike',
+  'drag-start',
+  'drag-over',
+  'drag-leave',
+  'drop',
+  'drag-end',
+  'activate',
+])
 
 const cardElement = ref(null)
 

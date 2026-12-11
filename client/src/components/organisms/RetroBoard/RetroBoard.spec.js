@@ -101,6 +101,171 @@ describe('RetroBoard', () => {
     expect(otherRow.find('.card-actions').exists()).toBe(false)
   })
 
+  it('groups stacked cards and supports keyboard stacking without extra controls', async () => {
+    const wrapper = mountBoard({ board: revealedBoard([ownCard, otherCard]) })
+    const [firstCard, secondCard] = wrapper.findAll('.cards-list .retro-card')
+
+    expect(firstCard.attributes('role')).toBe('group')
+    expect(firstCard.attributes('tabindex')).toBe('0')
+    expect(firstCard.attributes('aria-label')).toContain('Press Enter or Space')
+    expect(wrapper.find('.stack-card-controls').exists()).toBe(false)
+    await firstCard.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.get('[role="status"]').text()).toContain(
+      'Choose another card',
+    )
+    expect(firstCard.attributes('aria-label')).toContain('Selected to stack')
+    await secondCard.trigger('keydown', { key: 'Enter' })
+
+    expect(socket.emit).toHaveBeenLastCalledWith('stackCard', {
+      roomId: 'room-one',
+      cardId: 'card-one',
+      targetCardId: 'card-two',
+    })
+
+    await wrapper.setProps({
+      board: revealedBoard([
+        { ...ownCard, stackId: 'stack-one' },
+        { ...otherCard, stackId: 'stack-one' },
+      ]),
+    })
+    expect(wrapper.get('.retro-card-stack-count').text()).toContain('2 cards')
+    const stackedFirstCard = wrapper.find(
+      '.retro-card[data-card-id="card-one"]',
+    )
+    expect(stackedFirstCard.attributes('aria-keyshortcuts')).toContain('U')
+    await stackedFirstCard.trigger('keydown', { key: 'u' })
+    expect(socket.emit).toHaveBeenLastCalledWith('unstackCard', {
+      roomId: 'room-one',
+      cardId: 'card-one',
+    })
+  })
+
+  it('stacks by dropping onto a card and unstacks by dropping back onto its board', async () => {
+    const wrapper = mountBoard({ board: revealedBoard([ownCard, otherCard]) })
+    const [source, target] = wrapper.findAll('.cards-list .retro-card')
+    const dataTransfer = {
+      effectAllowed: '',
+      dropEffect: '',
+      setData: vi.fn(),
+      getData: vi.fn(() => 'card-one'),
+    }
+
+    expect(source.attributes('draggable')).toBe('true')
+    await source.trigger('dragstart', { dataTransfer })
+    expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'card-one')
+    await target.trigger('dragover', { dataTransfer })
+    expect(target.classes()).toContain('retro-card-drop-target')
+    expect(dataTransfer.dropEffect).toBe('move')
+    await target.trigger('drop', { dataTransfer })
+    expect(socket.emit).toHaveBeenLastCalledWith('stackCard', {
+      roomId: 'room-one',
+      cardId: 'card-one',
+      targetCardId: 'card-two',
+    })
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'unstackCard',
+      expect.anything(),
+    )
+
+    await wrapper.setProps({
+      board: revealedBoard([
+        { ...ownCard, stackId: 'stack-one' },
+        { ...otherCard, stackId: 'stack-one' },
+      ]),
+    })
+    const stackedSource = wrapper.get('.retro-card[data-card-id="card-one"]')
+    const stackedTarget = wrapper.get('.retro-card[data-card-id="card-two"]')
+    await stackedSource.trigger('dragstart', { dataTransfer })
+    await stackedTarget.trigger('drop', { dataTransfer })
+    expect(socket.emit).toHaveBeenLastCalledWith('stackCard', {
+      roomId: 'room-one',
+      cardId: 'card-one',
+      targetCardId: 'card-two',
+    })
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'unstackCard',
+      expect.anything(),
+    )
+
+    await stackedSource.trigger('dragstart', { dataTransfer })
+    const boardArea = wrapper.get('.cards-list')
+    await boardArea.trigger('dragover', { dataTransfer })
+    expect(boardArea.classes()).toContain('cards-list-drop-target')
+    expect(wrapper.get('.retro-board-drop-hint').text()).toBe(
+      'Drop here to unstack',
+    )
+    await boardArea.trigger('drop', { dataTransfer })
+    expect(socket.emit).toHaveBeenLastCalledWith('unstackCard', {
+      roomId: 'room-one',
+      cardId: 'card-one',
+    })
+
+    await wrapper.setProps({
+      board: revealedBoard([
+        { ...ownCard, stackId: 'stack-one' },
+        { ...otherCard, stackId: 'stack-one' },
+      ]),
+    })
+    expect(wrapper.get('.retro-card-stack-count').text()).toContain('2 cards')
+    expect(wrapper.find('.stack-card-controls').exists()).toBe(false)
+  })
+
+  it('lets a stacked card be clicked or focused to bring it to the front', async () => {
+    const wrapper = mountBoard({
+      board: revealedBoard([
+        { ...ownCard, stackId: 'stack-one' },
+        { ...otherCard, stackId: 'stack-one' },
+      ]),
+    })
+    const backCard = wrapper.get('.retro-card[data-card-id="card-one"]')
+    const frontCard = wrapper.get('.retro-card[data-card-id="card-two"]')
+
+    expect(backCard.element.style.position).toBe('absolute')
+    expect(backCard.element.style.top).toBe('8px')
+    expect(frontCard.element.style.position).toBe('relative')
+    expect(backCard.attributes('aria-label')).toContain('2-card stack')
+
+    await backCard.trigger('click')
+    expect(socket.emit).toHaveBeenLastCalledWith('bringCardToFront', {
+      roomId: 'room-one',
+      cardId: 'card-one',
+    })
+    await frontCard.trigger('keydown', { key: 'f' })
+    expect(socket.emit).toHaveBeenLastCalledWith('bringCardToFront', {
+      roomId: 'room-one',
+      cardId: 'card-two',
+    })
+  })
+
+  it('keeps stacking unavailable until revealed and rejects cross-board keyboard selection', async () => {
+    const wrapper = mountBoard()
+    const source = wrapper.get('.cards-list .retro-card')
+    expect(source.attributes('draggable')).toBeUndefined()
+    expect(source.attributes('tabindex')).toBeUndefined()
+
+    await wrapper.setProps({
+      board: {
+        columns: [
+          { id: 'well', title: 'Went Well' },
+          { id: 'improve', title: 'Improve' },
+        ],
+        cards: [ownCard, { ...otherCard, columnId: 'improve' }],
+        revealed: true,
+      },
+    })
+    const [firstCard, secondCard] = wrapper.findAll('.cards-list .retro-card')
+    await firstCard.trigger('keydown', { key: 'Enter' })
+    await firstCard.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      'Card stacking cancelled.',
+    )
+    await firstCard.trigger('keydown', { key: 'Enter' })
+    await secondCard.trigger('keydown', { key: 'Enter' })
+
+    expect(socket.emit).not.toHaveBeenCalledWith('stackCard', expect.anything())
+    expect(wrapper.get('[role="status"]').text()).toContain('same board')
+  })
+
   it('keeps author tools on their own masked cards and edits them without exposing text in the row', async () => {
     const wrapper = mountBoard({
       board: {
@@ -120,6 +285,19 @@ describe('RetroBoard', () => {
       'Good collaboration',
     )
     await clickRowTool(wrapper, 'Delete card')
+    const dialog = Array.from(document.querySelectorAll('dialog')).find(
+      (candidate) =>
+        candidate.querySelector('h2')?.textContent === 'Delete card?',
+    )
+    expect(dialog.open).toBe(true)
+    expect(dialog.getAttribute('role')).toBe('alertdialog')
+    expect(dialog.classList.contains('compact')).toBe(true)
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'deleteCard',
+      expect.anything(),
+    )
+    dialog.querySelector('.message-modal-confirm').click()
+    await wrapper.vm.$nextTick()
     expect(socket.emit).toHaveBeenLastCalledWith('deleteCard', {
       roomId: 'room-one',
       cardId: 'card-one',
@@ -222,7 +400,30 @@ describe('RetroBoard', () => {
 
     await clickRowTool(wrapper, 'Delete card')
 
-    expect(socket.emit).toHaveBeenCalledWith('deleteCard', {
+    const dialog = Array.from(document.querySelectorAll('dialog')).find(
+      (candidate) =>
+        candidate.querySelector('h2')?.textContent === 'Delete card?',
+    )
+    expect(dialog.open).toBe(true)
+    expect(dialog.querySelector('.message-modal-message').textContent).toBe(
+      'This card will be permanently removed from the board.',
+    )
+    expect(socket.emit).not.toHaveBeenCalledWith('deleteCard', {
+      roomId: 'room-one',
+      cardId: 'card-one',
+    })
+    dialog.querySelector('.message-modal-actions button').click()
+    await wrapper.vm.$nextTick()
+    expect(dialog.open).toBe(false)
+    expect(socket.emit).not.toHaveBeenCalledWith(
+      'deleteCard',
+      expect.anything(),
+    )
+
+    await clickRowTool(wrapper, 'Delete card')
+    dialog.querySelector('.message-modal-confirm').click()
+    await wrapper.vm.$nextTick()
+    expect(socket.emit).toHaveBeenLastCalledWith('deleteCard', {
       roomId: 'room-one',
       cardId: 'card-one',
     })

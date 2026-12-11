@@ -3,7 +3,7 @@
     <dialog
       ref="dialog"
       class="message-modal"
-      :class="variant"
+      :class="[variant, { compact }]"
       :role="
         variant === 'warning' || variant === 'error' ? 'alertdialog' : 'dialog'
       "
@@ -42,6 +42,7 @@ import './message-modal.css'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
+  compact: { type: Boolean, default: false },
   message: { type: String, required: true },
   title: { type: String, default: '' },
   variant: {

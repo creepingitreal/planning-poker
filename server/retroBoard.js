@@ -70,6 +70,81 @@ export const deleteCard = (board, participant, { cardId }) => {
   if (!card || card.authorId !== participant.id) return false
 
   board.cards = board.cards.filter((candidate) => candidate !== card)
+  normaliseStacks(board)
+  return true
+}
+
+const normaliseStacks = (board) => {
+  const stackCounts = new Map()
+  for (const card of board.cards) {
+    if (card.stackId) {
+      stackCounts.set(card.stackId, (stackCounts.get(card.stackId) ?? 0) + 1)
+    }
+  }
+  for (const card of board.cards) {
+    if (card.stackId && stackCounts.get(card.stackId) < 2) {
+      delete card.stackId
+    }
+  }
+}
+
+export const stackCards = (board, { cardId, targetCardId }) => {
+  const card = findCard(board, cardId)
+  const target = findCard(board, targetCardId)
+  if (
+    !board.revealed ||
+    !card ||
+    !target ||
+    card === target ||
+    card.columnId !== target.columnId
+  ) {
+    return false
+  }
+
+  const stackId = target.stackId ?? card.stackId ?? nextId('stack')
+  const stackIds = new Set([card.stackId, target.stackId].filter(Boolean))
+  for (const candidate of board.cards) {
+    if (
+      candidate === card ||
+      candidate === target ||
+      stackIds.has(candidate.stackId)
+    ) {
+      candidate.stackId = stackId
+    }
+  }
+  return true
+}
+
+export const bringCardToFront = (board, { cardId }) => {
+  const card = findCard(board, cardId)
+  if (!board.revealed || !card?.stackId) return false
+
+  const stack = board.cards.filter(
+    (candidate) => candidate.stackId === card.stackId,
+  )
+  if (stack.at(-1) === card) return false
+
+  const firstStackIndex = board.cards.findIndex(
+    (candidate) => candidate.stackId === card.stackId,
+  )
+  const remainingCards = board.cards.filter(
+    (candidate) => candidate.stackId !== card.stackId,
+  )
+  const reorderedStack = [
+    ...stack.filter((candidate) => candidate !== card),
+    card,
+  ]
+  remainingCards.splice(firstStackIndex, 0, ...reorderedStack)
+  board.cards = remainingCards
+  return true
+}
+
+export const unstackCard = (board, { cardId }) => {
+  const card = findCard(board, cardId)
+  if (!board.revealed || !card?.stackId) return false
+
+  delete card.stackId
+  normaliseStacks(board)
   return true
 }
 
@@ -93,6 +168,7 @@ export const deleteColumn = (board, { columnId }) => {
 
   board.columns = board.columns.filter((column) => column.id !== columnId)
   board.cards = board.cards.filter((card) => card.columnId !== columnId)
+  normaliseStacks(board)
   if (board.columns.length === 0) {
     board.revealed = false
     board.hasBeenRevealed = false
@@ -141,6 +217,7 @@ export const boardForParticipant = (board, participantId, colourFor) => {
       color: card.color ?? colourFor?.(card.authorId) ?? null,
       likes: totalLikes(card.likes),
       myLikes: card.likes[participantId] ?? 0,
+      ...(board.revealed && card.stackId ? { stackId: card.stackId } : {}),
     }
 
     if (board.revealed || (isOwn && !board.hasBeenRevealed)) {
