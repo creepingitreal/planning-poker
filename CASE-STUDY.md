@@ -1,52 +1,50 @@
-# Case Study: Extending the Retro Board
+# Case Study: Growing the Retro Board
 
 ## Challenge
 
-The retrospective workflow needed to support more than the initial three
-boards without letting the board layout consume the full page. Participants
-also needed to remove boards they no longer needed, without leaving their
-cards behind.
+The retrospective needed to grow beyond its three default boards while keeping
+the layout useful, and participants needed a clear way to group related
+sentiments without losing access to any card in a stack.
 
 ## Requirements
 
-- Add and delete boards while keeping the server authoritative.
-- Confirm destructive deletion and remove cards associated with the deleted
-  board.
-- Support an empty state after deleting the final board.
-- Limit board creation to 10 boards.
-- Keep the add control compact and outside the final board.
-- Show two rows in the board viewport, with additional rows available by
-  scrolling and fewer columns at smaller viewport widths.
+- Add boards up to the shared 10-board limit, and allow deleting any board,
+  including the last one.
+- Confirm destructive board and card deletion; remove a board's cards with it.
+- Keep server-owned board and stack state authoritative across participants.
+- Allow revealed cards to be stacked, unstacked, and reordered without hiding
+  the cards behind the top layer.
+- Keep the board area responsive and preserve scrollable rows on smaller screens.
 
 ## Approach
 
-The Vue `RetroBoard` component renders board rows based on viewport width and
-emits the existing Socket.IO intent pattern for board changes. The add control
-is a separate grid item after the final board; deletion uses the existing
-confirmation modal.
+The Vue `RetroBoard` component emits intent through Socket.IO and renders the
+server's broadcast state. The add control sits after the final board; board and
+card deletion require confirmation.
 
-The server handles `addColumn` and `deleteColumn`, applies room membership
-checks, and broadcasts `updateBoard`. Pure board logic enforces the shared
-10-board limit, removes cards with their board, and resets reveal state when
-the final board is removed. The shared defaults module keeps the client and
-server aligned on the limit and initial boards.
+Pure server board logic validates stack, unstack, and bring-to-front operations.
+The socket handlers check room participation and broadcast `updateBoard`, so
+clients do not maintain a separate optimistic stack order. Cards use shared
+grid cells and progressively inset widths: each layer above is narrower and
+offset inward on both sides, leaving exposed edges available for interaction.
+Only the top card shows likes.
 
-The desktop layout uses three boards per row at widths of 1024 px and above,
-two per row from 640 px, and one per row below 640 px. Two rows fit in the
-available board area; further rows scroll.
+The board layout uses three columns on wide screens, two from 640 px, and one
+below 640 px. Up to three boards fill a full-height row on wide screens; adding
+a fourth wraps the boards into shorter rows. Overflow rows scroll.
 
 ## Outcome
 
-Participants can add boards up to the limit, delete any board after
-confirmation, and continue from an empty board state if they remove the last
-one. Deleting a board removes its cards from the room's shared state. Tests
-cover the UI controls and socket payloads, the server handler, the deletion
-logic, the board limit, and the shared defaults.
+Participants can add and remove boards, group revealed cards, and click any
+card in a stack to bring it to the front. Dragging a stacked card to empty
+space on its board un-stacks it. The cards remain reachable even when their
+dimensions differ, and both side edges show the deck layers.
 
-Validation recorded for the implementation: 211 client tests, 86 server tests,
-and 18 shared tests passed; the client production build and Prettier also
-passed. No usage or performance metrics were collected, so the outcome is
-limited to functional verification.
+The board-management work added client, server, and shared regression tests.
+The subsequent stack and layout changes were verified with the client suite
+(218 tests), server suite (92 tests), production client build, and Prettier.
+No usage or performance metrics were collected, so the outcome is limited to
+functional verification.
 
 ## Operational Note
 
