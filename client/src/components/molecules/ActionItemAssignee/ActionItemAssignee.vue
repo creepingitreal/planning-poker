@@ -79,7 +79,7 @@
       class="owner-label"
       :title="`Assigned to: ${assignee}`"
     >
-     Assigned: {{ assignee.toUpperCase() }}
+      Assigned: {{ assignee.toUpperCase() }}
     </span>
     <button
       v-if="assignee && !isOpen"
@@ -164,9 +164,7 @@ const assigneeOptions = computed(() => {
     })
   }
 
-  return [
-    ...matchingParticipants,
-  ]
+  return [...matchingParticipants]
 })
 
 const optionId = (index) => `${listboxId.value}-option-${index}`
