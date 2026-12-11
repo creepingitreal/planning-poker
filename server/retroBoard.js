@@ -6,6 +6,7 @@ import {
   MAX_CARD_TEXT_LENGTH,
   MAX_COLUMNS,
   MAX_COLUMN_TITLE_LENGTH,
+  MAX_USER_NAME_LENGTH,
   isId,
   readText,
 } from './limits.js'
@@ -51,8 +52,26 @@ export const addCard = (board, participant, { columnId, text }) => {
     text: value,
     authorId: participant.id,
     color: participant.color ?? null,
+    assignee: null,
     likes: {},
   })
+  return true
+}
+
+export const assignCard = (board, { cardId, assignee }) => {
+  const card = findCard(board, cardId)
+  if (!board.revealed || !card || card.columnId !== 'action-items') {
+    return false
+  }
+  if (assignee === null) {
+    card.assignee = null
+    return true
+  }
+
+  const { value } = readText(assignee, MAX_USER_NAME_LENGTH)
+  if (!value) return false
+
+  card.assignee = value
   return true
 }
 
@@ -217,6 +236,9 @@ export const boardForParticipant = (board, participantId, colourFor) => {
       color: card.color ?? colourFor?.(card.authorId) ?? null,
       likes: totalLikes(card.likes),
       myLikes: card.likes[participantId] ?? 0,
+      ...(board.revealed && card.columnId === 'action-items'
+        ? { assignee: card.assignee ?? null }
+        : {}),
       ...(board.revealed && card.stackId ? { stackId: card.stackId } : {}),
     }
 

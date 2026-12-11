@@ -5,6 +5,7 @@ import { onSafe } from './safeHandler.js'
 import { memberOf } from './rooms.js'
 import { stopTimerInterval } from './state.js'
 import {
+  assignCard,
   addCard,
   addColumn,
   boardForParticipant,
@@ -66,6 +67,7 @@ export const registerRetroHandlers = (
   onBoard('addCard', ({ room, participant }, payload) =>
     addCard(room.board, participant, payload),
   )
+  onBoard('assignCard', ({ room }, payload) => assignCard(room.board, payload))
   onBoard('editCard', ({ room, participant }, payload) =>
     editCard(room.board, participant, payload),
   )
