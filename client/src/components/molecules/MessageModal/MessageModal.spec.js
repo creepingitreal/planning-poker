@@ -112,6 +112,26 @@ describe('MessageModal', () => {
     expect(wrapper.emitted('dismiss')).toBeUndefined()
   })
 
+  it('renders a compact confirmation modal when requested', () => {
+    mount(MessageModal, {
+      props: {
+        open: true,
+        compact: true,
+        variant: 'warning',
+        message: 'Delete this card?',
+        closeLabel: 'Cancel',
+        confirmLabel: 'Delete',
+      },
+    })
+
+    const dialog = document.querySelector('dialog')
+    expect(dialog.classList.contains('compact')).toBe(true)
+    expect(dialog.getAttribute('role')).toBe('alertdialog')
+    expect(dialog.querySelector('.message-modal-confirm').textContent).toBe(
+      'Delete',
+    )
+  })
+
   it('restores focus and scrolling on close and unmount', async () => {
     const trigger = document.createElement('button')
     document.body.append(trigger)

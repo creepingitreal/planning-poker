@@ -1,0 +1,52 @@
+# Case Study: Growing the Retro Board
+
+## Challenge
+
+The retrospective needed to grow beyond its three default boards while keeping
+the layout useful, and participants needed a clear way to group related
+sentiments without losing access to any card in a stack.
+
+## Requirements
+
+- Add boards up to the shared 10-board limit, and allow deleting any board,
+  including the last one.
+- Confirm destructive board and card deletion; remove a board's cards with it.
+- Keep server-owned board and stack state authoritative across participants.
+- Allow revealed cards to be stacked, unstacked, and reordered without hiding
+  the cards behind the top layer.
+- Keep the board area responsive and preserve scrollable rows on smaller screens.
+
+## Approach
+
+The Vue `RetroBoard` component emits intent through Socket.IO and renders the
+server's broadcast state. The add control sits after the final board; board and
+card deletion require confirmation.
+
+Pure server board logic validates stack, unstack, and bring-to-front operations.
+The socket handlers check room participation and broadcast `updateBoard`, so
+clients do not maintain a separate optimistic stack order. Cards use shared
+grid cells and progressively inset widths: each layer above is narrower and
+offset inward on both sides, leaving exposed edges available for interaction.
+Only the top card shows likes.
+
+The board layout uses three columns on wide screens, two from 640 px, and one
+below 640 px. Up to three boards fill a full-height row on wide screens; adding
+a fourth wraps the boards into shorter rows. Overflow rows scroll.
+
+## Outcome
+
+Participants can add and remove boards, group revealed cards, and click any
+card in a stack to bring it to the front. Dragging a stacked card to empty
+space on its board un-stacks it. The cards remain reachable even when their
+dimensions differ, and both side edges show the deck layers.
+
+The board-management work added client, server, and shared regression tests.
+The subsequent stack and layout changes were verified with the client suite
+(218 tests), server suite (92 tests), production client build, and Prettier.
+No usage or performance metrics were collected, so the outcome is limited to
+functional verification.
+
+## Operational Note
+
+Room and board state is in memory, not persisted. Restarting the backend clears
+active rooms, so use care when restarting a server during a live retrospective.

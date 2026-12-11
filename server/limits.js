@@ -5,7 +5,7 @@ export const MAX_USER_NAME_LENGTH = 40
 export const MAX_ROOM_NAME_LENGTH = 60
 export const MAX_CARD_TEXT_LENGTH = 500
 export const MAX_COLUMN_TITLE_LENGTH = 40
-export const MAX_COLUMNS = 10
+export { MAX_RETRO_COLUMNS as MAX_COLUMNS } from '../shared/retroDefaults.mjs'
 export const MAX_CARDS = 300
 export const MAX_PARTICIPANTS = 50 // connected at once
 export const MAX_STORED_PARTICIPANTS = 200 // including people who have left
