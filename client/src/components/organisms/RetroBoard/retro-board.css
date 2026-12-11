@@ -42,8 +42,12 @@
     grid-auto-rows: 100%;
     gap: 20px;
     width: 100%;
-    flex: 0 0 calc((100% - 20px) / 2);
+    flex: 0 0 100%;
     min-height: 0;
+
+    &.board-row-short {
+      flex-basis: calc((100% - 20px) / 2);
+    }
   }
 
   .retro-column {
@@ -194,7 +198,33 @@
 
   .retro-card-group-stacked {
     position: relative;
-    display: block;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0;
+
+    > .retro-card {
+      transition:
+        opacity var(--motion-duration-fast) var(--motion-ease),
+        transform var(--motion-duration-fast) var(--motion-ease),
+        box-shadow var(--motion-duration-fast) var(--motion-ease);
+
+      &:hover,
+      &:focus-visible {
+        z-index: 1;
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-control, var(--shadow-small));
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+
+        &:hover,
+        &:focus-visible {
+          transform: none;
+        }
+      }
+    }
   }
 
   .retro-card-stack-count {

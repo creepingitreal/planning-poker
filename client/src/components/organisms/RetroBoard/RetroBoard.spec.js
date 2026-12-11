@@ -215,25 +215,44 @@ describe('RetroBoard', () => {
       board: revealedBoard([
         { ...ownCard, stackId: 'stack-one' },
         { ...otherCard, stackId: 'stack-one' },
+        { ...otherCard, id: 'card-three', stackId: 'stack-one' },
       ]),
     })
     const backCard = wrapper.get('.retro-card[data-card-id="card-one"]')
-    const frontCard = wrapper.get('.retro-card[data-card-id="card-two"]')
+    const middleCard = wrapper.get('.retro-card[data-card-id="card-two"]')
+    const frontCard = wrapper.get('.retro-card[data-card-id="card-three"]')
 
-    expect(backCard.element.style.position).toBe('absolute')
-    expect(backCard.element.style.top).toBe('8px')
+    expect(backCard.element.style.position).toBe('relative')
+    expect(backCard.element.style.top).toBe('16px')
+    expect(backCard.element.style.gridColumn).toBe('1')
+    expect(backCard.element.style.gridRow).toBe('1')
+    expect(backCard.element.style.width).toBe('100%')
+    expect(backCard.element.style.marginLeft).toBe('0px')
+    expect(middleCard.element.style.top).toBe('8px')
+    expect(middleCard.element.style.width).toBe('calc(100% - 6px)')
+    expect(middleCard.element.style.marginLeft).toBe('3px')
     expect(frontCard.element.style.position).toBe('relative')
-    expect(backCard.attributes('aria-label')).toContain('2-card stack')
+    expect(frontCard.element.style.top).toBe('0px')
+    expect(frontCard.element.style.width).toBe('calc(100% - 12px)')
+    expect(frontCard.element.style.marginLeft).toBe('6px')
+    expect(backCard.attributes('aria-label')).toContain('3-card stack')
+    expect(backCard.find('.card-like-button').exists()).toBe(false)
+    expect(frontCard.find('.card-like-button').exists()).toBe(true)
 
     await backCard.trigger('click')
     expect(socket.emit).toHaveBeenLastCalledWith('bringCardToFront', {
       roomId: 'room-one',
       cardId: 'card-one',
     })
-    await frontCard.trigger('keydown', { key: 'f' })
+    await middleCard.trigger('click')
     expect(socket.emit).toHaveBeenLastCalledWith('bringCardToFront', {
       roomId: 'room-one',
       cardId: 'card-two',
+    })
+    await frontCard.trigger('keydown', { key: 'f' })
+    expect(socket.emit).toHaveBeenLastCalledWith('bringCardToFront', {
+      roomId: 'room-one',
+      cardId: 'card-three',
     })
   })
 
@@ -461,7 +480,7 @@ describe('RetroBoard', () => {
   it('adds a board outside the final board without an optimistic update', async () => {
     const wrapper = mountBoard()
     const button = wrapper.get('button.add-board-toggle')
-    const finalRow = wrapper.get('.board-row')
+    const finalRow = wrapper.findAll('.board-row').at(-1)
     const finalBoard = wrapper.findAll('.retro-column').at(-1)
 
     expect(button.attributes('aria-label')).toBe('Add board')
@@ -477,15 +496,13 @@ describe('RetroBoard', () => {
     expect(wrapper.findAll('.retro-column')).toHaveLength(2)
   })
 
-  it('keeps three desktop boards per row and adapts rows on resize', async () => {
+  it('keeps three full-height boards until a fourth wraps them and adapts to width', async () => {
     const columns = Array.from({ length: 6 }, (_, index) => ({
       id: `column-${index}`,
       title: `Board ${index + 1}`,
     }))
     const originalWidth = window.innerWidth
-    const wrapper = mountBoard({
-      board: { columns, cards: [], revealed: false },
-    })
+    const wrapper = mountBoard()
     const setWidth = (width) => {
       Object.defineProperty(window, 'innerWidth', {
         configurable: true,
@@ -494,6 +511,57 @@ describe('RetroBoard', () => {
       window.dispatchEvent(new Event('resize'))
     }
 
+    expect(wrapper.findAll('.board-row')).toHaveLength(1)
+    expect(
+      wrapper
+        .findAll('.board-row')
+        .map((row) => row.findAll('.retro-column').length),
+    ).toEqual([2])
+    expect(
+      wrapper
+        .findAll('.board-row')[0]
+        .element.style.getPropertyValue('--board-columns-per-row'),
+    ).toBe('3')
+    expect(wrapper.find('.board-row').classes()).not.toContain(
+      'board-row-short',
+    )
+
+    await wrapper.setProps({
+      board: { columns: columns.slice(0, 3), cards: [], revealed: false },
+    })
+    expect(wrapper.findAll('.board-row')).toHaveLength(1)
+    expect(
+      wrapper
+        .findAll('.board-row')
+        .map((row) => row.findAll('.retro-column').length),
+    ).toEqual([3])
+    expect(
+      wrapper
+        .findAll('.board-row')[0]
+        .element.style.getPropertyValue('--board-columns-per-row'),
+    ).toBe('3')
+    expect(wrapper.find('.board-row').classes()).not.toContain(
+      'board-row-short',
+    )
+
+    await wrapper.setProps({
+      board: { columns: columns.slice(0, 4), cards: [], revealed: false },
+    })
+    expect(wrapper.findAll('.board-row')).toHaveLength(2)
+    expect(
+      wrapper
+        .findAll('.board-row')
+        .map((row) => row.findAll('.retro-column').length),
+    ).toEqual([3, 1])
+    expect(
+      wrapper
+        .findAll('.board-row')
+        .every((row) => row.classes().includes('board-row-short')),
+    ).toBe(true)
+
+    await wrapper.setProps({
+      board: { columns, cards: [], revealed: false },
+    })
     expect(wrapper.findAll('.board-row')).toHaveLength(2)
     expect(
       wrapper.findAll('.board-row')[0].findAll('.retro-column'),

@@ -79,6 +79,7 @@
           v-for="(row, rowIndex) in boardRows"
           :key="row[0].id"
           class="board-row"
+          :class="{ 'board-row-short': boardRows.length > 1 }"
           :style="{ '--board-columns-per-row': boardColumnsPerRow }"
         >
           <div v-for="column in row" :key="column.id" class="retro-column">
@@ -155,7 +156,11 @@
                     :icon-buttons="rowIconButtons(card)"
                     :likes="card.likes"
                     :my-likes="card.myLikes"
-                    :show-like="board.revealed && !card.hidden"
+                    :show-like="
+                      board.revealed &&
+                      !card.hidden &&
+                      (!group.stackId || index === group.cards.length - 1)
+                    "
                     @like="likeCard(card.id)"
                     @unlike="unlikeCard(card.id)"
                     @icon-click="(action) => handleCardAction(action, card)"
@@ -332,6 +337,7 @@ const boardToDelete = ref(null)
 const cardToDelete = ref(null)
 const boardColumnsPerRow = ref(3)
 const STACK_CARD_OFFSET = 8
+const STACK_CARD_WIDTH_OFFSET = 6
 const selectedCardToStack = ref(null)
 const draggedCardId = ref(null)
 const dropTargetCardId = ref(null)
@@ -439,13 +445,16 @@ const stackCardStyle = (group, index) => {
   if (!group.stackId) return {}
 
   const offset = (group.cards.length - index - 1) * STACK_CARD_OFFSET
-  const isFront = offset === 0
   return {
-    position: isFront ? 'relative' : 'absolute',
-    zIndex: index + 1,
+    position: 'relative',
+    gridColumn: '1',
+    gridRow: '1',
     top: `${offset}px`,
-    left: `${offset}px`,
-    width: `calc(100% - ${offset}px)`,
+    marginLeft: `${(index * STACK_CARD_WIDTH_OFFSET) / 2}px`,
+    width:
+      index === 0
+        ? '100%'
+        : `calc(100% - ${index * STACK_CARD_WIDTH_OFFSET}px)`,
   }
 }
 const canStack = (card) => Boolean(props.board?.revealed && !card.hidden)
