@@ -50,7 +50,7 @@
           class="content-item dashboard"
           title="Go to dashboard"
           aria-label="Go to dashboard"
-          @click="showPanel = false"
+          @click="showPanel = true"
         >
           <span class="content-title">
             <Icon name="dashboard-icon" class-name="icon small" />
