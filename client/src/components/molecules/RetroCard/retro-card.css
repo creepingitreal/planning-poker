@@ -3,7 +3,7 @@
   background-color: var(--color-card);
   color: var(--color-on-surface-raised);
   border-radius: var(--radius-card);
-  border: 2px solid var(--color-border);
+  border: 2px solid var(--retro-card-border-color, var(--color-border));
   gap: 5px;
   padding: 15px 20px;
   box-shadow: var(--shadow-small);

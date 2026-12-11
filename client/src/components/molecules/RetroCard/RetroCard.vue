@@ -154,7 +154,7 @@ const retroCardStyle = computed(() => {
 
   return {
     backgroundColor: props.color,
-    borderColor: props.color,
+    '--retro-card-border-color': props.color,
     color: getContrastingTextColour(props.color),
   }
 })

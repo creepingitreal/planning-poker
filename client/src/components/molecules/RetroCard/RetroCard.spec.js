@@ -12,7 +12,9 @@ describe('RetroCard', () => {
     expect(wrapper.element.tagName).toBe('ARTICLE')
     expect(wrapper.text()).toContain('Useful feedback')
     expect(wrapper.element.style.backgroundColor).toBe('rgb(18, 52, 86)')
-    expect(wrapper.element.style.borderColor).toBe('rgb(18, 52, 86)')
+    expect(
+      wrapper.element.style.getPropertyValue('--retro-card-border-color'),
+    ).toBe('#123456')
     expect(wrapper.element.style.color).toBe('rgb(255, 255, 255)')
   })
 
@@ -21,8 +23,14 @@ describe('RetroCard', () => {
 
     await wrapper.setProps({ color: '#abcdef' })
     expect(wrapper.element.style.color).toBe('rgb(0, 0, 0)')
+    expect(
+      wrapper.element.style.getPropertyValue('--retro-card-border-color'),
+    ).toBe('#abcdef')
     await wrapper.setProps({ color: null })
     expect(wrapper.element.style.color).toBe('')
+    expect(
+      wrapper.element.style.getPropertyValue('--retro-card-border-color'),
+    ).toBe('')
   })
 
   it('emits the named card action', async () => {
