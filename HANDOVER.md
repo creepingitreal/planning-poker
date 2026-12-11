@@ -41,6 +41,32 @@ The server is authoritative: clients emit intent, and participants receive
 server-generated `updateBoard` state. Room data is held in memory; restarting
 the server clears active rooms.
 
+## Planned follow-up
+
+These are proposed enhancements and are not implemented yet:
+
+- **Refresh the dashboard design.** Revisit the dashboard icons and visual
+  style; the current icons feel generic and AI-generated.
+- **Expand a revealed board.** Let participants click a board after cards are
+  revealed to open it in a modal over the retro content, with a backdrop, so
+  they can inspect all cards on that board.
+- **Suggest board names.** When adding a board, show selectable suggested names,
+  including **Went Well**, **To Improve**, and **Action Items**. Keep an
+  **Action Items** board available for the AI enhancements below.
+- **Summarise the retro with AI.** Add a **Summarise Retro Session** action.
+  Show the result in a box above the boards, with an icon-only copy button. The
+  summary should cover highs and lows and list action items with owners,
+  grouped by owner.
+- **Suggest action items with AI.** In the **Action Items** board, provide a
+  **Suggest Items** action when at least two cards are stacked. Show relevant
+  suggestions, or **No action items identified** when none are found. Let
+  participants select individual suggestions or all suggestions, then accept
+  them to add the selected items to the board. After items are added, show a
+  fading toast prompting participants to assign responsibility.
+
+AI provider, privacy/data handling, and error/loading behaviour still need to
+be decided before implementation.
+
 ## Verification
 
 The latest UI changes passed all 218 client tests, the production build, and

@@ -147,13 +147,23 @@ test('participants can stack revealed cards in one column and merge stacks', () 
   addCard(board, sam, { columnId: 'went-well', text: 'Second' })
   addCard(board, alex, { columnId: 'went-well', text: 'Third' })
   addCard(board, alex, { columnId: 'to-improve', text: 'Different column' })
-  const [first, second, third, otherColumn] = board.cards
+  addCard(board, sam, { columnId: 'action-items', text: 'Action item' })
+  const [first, second, third, otherColumn, actionItem] = board.cards
 
   assert.equal(
     stackCards(board, { cardId: first.id, targetCardId: second.id }),
     false,
   )
   setBoardRevealed(board, true)
+  assert.equal(
+    stackCards(board, { cardId: actionItem.id, targetCardId: first.id }),
+    false,
+  )
+  assert.equal(
+    stackCards(board, { cardId: first.id, targetCardId: actionItem.id }),
+    false,
+  )
+  assert.equal(actionItem.stackId, undefined)
   assert.equal(
     stackCards(board, { cardId: first.id, targetCardId: second.id }),
     true,

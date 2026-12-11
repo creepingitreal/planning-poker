@@ -101,6 +101,109 @@ describe('RetroBoard', () => {
     expect(otherRow.find('.card-actions').exists()).toBe(false)
   })
 
+  it('offers owner assignment only on revealed Action Items cards', async () => {
+    const actionCard = {
+      ...otherCard,
+      id: 'action-card',
+      columnId: 'action-items',
+      text: 'Send follow-up',
+    }
+    const feedbackCard = {
+      ...ownCard,
+      id: 'feedback-card',
+      text: 'Share appreciation',
+    }
+    const wrapper = mountBoard({
+      players: { 'test-socket': { user: 'Alex', color: '#123456' } },
+      board: {
+        columns: [
+          { id: 'action-items', title: 'Renamed Actions' },
+          { id: 'well', title: 'Went Well' },
+        ],
+        cards: [actionCard, feedbackCard],
+        revealed: false,
+      },
+    })
+
+    expect(wrapper.find('[role="combobox"]').exists()).toBe(false)
+    await wrapper.setProps({
+      board: {
+        columns: [
+          { id: 'action-items', title: 'Renamed Actions' },
+          { id: 'well', title: 'Went Well' },
+        ],
+        cards: [actionCard, feedbackCard],
+        revealed: true,
+      },
+    })
+    expect(wrapper.get('.card-text').text()).toBe('Send follow-up')
+    expect(
+      wrapper
+        .find('[aria-label="Assign owner for Share appreciation"]')
+        .exists(),
+    ).toBe(false)
+    const actionRow = wrapper.get('.retro-card[data-card-id="action-card"]')
+    expect(actionRow.attributes('draggable')).not.toBe('true')
+    expect(actionRow.attributes('role')).toBeUndefined()
+    const footer = wrapper.get('.card-footer-controls')
+    expect(footer.find('.action-item-owner').exists()).toBe(true)
+    expect(footer.find('.card-like-controls').exists()).toBe(true)
+
+    await wrapper
+      .get('[aria-label="Assign owner for Send follow-up"]')
+      .trigger('click')
+    expect(wrapper.get('[role="listbox"]').text()).toContain('Alex')
+    await wrapper.get('[role="combobox"]').setValue('Morgan')
+    await wrapper.get('[role="option"]').trigger('click')
+
+    expect(socket.emit).toHaveBeenCalledWith('assignCard', {
+      roomId: 'room-one',
+      cardId: 'action-card',
+      assignee: 'Morgan',
+    })
+
+    await wrapper.setProps({
+      board: {
+        columns: [
+          { id: 'action-items', title: 'Renamed Actions' },
+          { id: 'well', title: 'Went Well' },
+        ],
+        cards: [{ ...actionCard, assignee: 'Morgan' }, feedbackCard],
+        revealed: true,
+      },
+    })
+    await wrapper
+      .get('[aria-label="Unassign owner for Send follow-up"]')
+      .trigger('click')
+
+    expect(socket.emit).toHaveBeenLastCalledWith('assignCard', {
+      roomId: 'room-one',
+      cardId: 'action-card',
+      assignee: null,
+    })
+  })
+
+  it('does not allow action item cards to be stacked', async () => {
+    const actionCards = [
+      { ...ownCard, id: 'action-one', columnId: 'action-items' },
+      { ...otherCard, id: 'action-two', columnId: 'action-items' },
+    ]
+    const wrapper = mountBoard({
+      board: {
+        columns: [{ id: 'action-items', title: 'Action Items' }],
+        cards: actionCards,
+        revealed: true,
+      },
+    })
+    const [firstActionCard] = wrapper.findAll('.cards-list .retro-card')
+
+    expect(firstActionCard.attributes('draggable')).not.toBe('true')
+    expect(firstActionCard.attributes('role')).toBeUndefined()
+    await firstActionCard.trigger('keydown', { key: 'Enter' })
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    expect(socket.emit).not.toHaveBeenCalledWith('stackCard', expect.anything())
+  })
+
   it('groups stacked cards and supports keyboard stacking without extra controls', async () => {
     const wrapper = mountBoard({ board: revealedBoard([ownCard, otherCard]) })
     const [firstCard, secondCard] = wrapper.findAll('.cards-list .retro-card')
@@ -340,7 +443,7 @@ describe('RetroBoard', () => {
     expect(input.element.value).toBe('Good collaboration')
     expect(document.activeElement).toBe(input.element)
     const editingPencil = firstRow(wrapper).get('[aria-label="Editing card"]')
-    expect(editingPencil.classes()).toContain('is-editing')
+    expect(editingPencil.classes()).toContain('is-active')
     expect(editingPencil.attributes('title')).toBe('Being edited')
     expect(firstRow(wrapper).find('[aria-label="Edit card"]').exists()).toBe(
       false,
@@ -362,7 +465,7 @@ describe('RetroBoard', () => {
       text: 'Updated feedback',
     })
     expect(wrapper.find('.card-overlay').exists()).toBe(false)
-    expect(firstRow(wrapper).find('.is-editing').exists()).toBe(false)
+    expect(firstRow(wrapper).find('.is-active').exists()).toBe(false)
     expect(firstRow(wrapper).get('.card-text').text()).toBe(
       'Good collaboration',
     )

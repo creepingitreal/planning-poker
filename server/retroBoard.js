@@ -115,7 +115,8 @@ export const stackCards = (board, { cardId, targetCardId }) => {
     !card ||
     !target ||
     card === target ||
-    card.columnId !== target.columnId
+    card.columnId !== target.columnId ||
+    card.columnId === 'action-items'
   ) {
     return false
   }

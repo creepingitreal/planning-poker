@@ -50,3 +50,25 @@ functional verification.
 
 Room and board state is in memory, not persisted. Restarting the backend clears
 active rooms, so use care when restarting a server during a live retrospective.
+
+## Proposed Next Steps
+
+The following enhancements are planned, not part of the delivered work:
+
+- Rework the dashboard's visual design and replace the generic, AI-like icons.
+- Allow a revealed board to open in a modal over the retro content, with a
+  backdrop, so participants can view all of its cards.
+- Offer suggested names when creating a board, including **Went Well**,
+  **To Improve**, and **Action Items**. Keep **Action Items** available to
+  support the planned AI features.
+- Add **Summarise Retro Session**. The AI summary should cover highs and lows
+  and list action items with owners, grouped by owner. Display it above the
+  boards with an icon-only copy control.
+- Add AI action-item suggestions to the **Action Items** board when at least
+  two cards are stacked. Display relevant suggestions or **No action items
+  identified**, allow selecting some or all suggestions, and add accepted
+  suggestions to the board. After adding them, prompt participants to assign
+  responsibility in a toast that fades away.
+
+AI provider selection, privacy/data handling, and failure/loading states remain
+open design and implementation decisions.
