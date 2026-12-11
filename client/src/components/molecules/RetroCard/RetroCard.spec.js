@@ -60,7 +60,9 @@ describe('RetroCard', () => {
     ).toBe(true)
     await wrapper.setProps({ myLikes: 2 })
     expect(
-      wrapper.get('[aria-label="Like card again (you liked 2 times)"]').exists(),
+      wrapper
+        .get('[aria-label="Like card again (you liked 2 times)"]')
+        .exists(),
     ).toBe(true)
   })
 
@@ -99,11 +101,66 @@ describe('RetroCard', () => {
     expect(wrapper.get('.card-text').text()).toBe('Row text')
   })
 
+  it('only enables dragging when the card is marked draggable and forwards drag events', async () => {
+    const wrapper = mount(RetroCard)
+
+    expect(wrapper.attributes('draggable')).toBeUndefined()
+    await wrapper.setProps({ draggable: true })
+    expect(wrapper.attributes('draggable')).toBe('true')
+
+    for (const event of [
+      'dragstart',
+      'dragover',
+      'dragleave',
+      'drop',
+      'dragend',
+    ]) {
+      await wrapper.trigger(event)
+    }
+    expect(wrapper.emitted('drag-start')).toHaveLength(1)
+    expect(wrapper.emitted('drag-over')).toHaveLength(1)
+    expect(wrapper.emitted('drag-leave')).toHaveLength(1)
+    expect(wrapper.emitted('drop')).toHaveLength(1)
+    expect(wrapper.emitted('drag-end')).toHaveLength(1)
+  })
+
+  it('emits activation when the card is clicked', async () => {
+    const wrapper = mount(RetroCard)
+
+    await wrapper.trigger('click')
+
+    expect(wrapper.emitted('activate')).toHaveLength(1)
+  })
+
+  it('places custom footer actions inline with the like controls', () => {
+    const wrapper = mount(RetroCard, {
+      props: { likes: 2 },
+      slots: {
+        'footer-action': '<button class="owner-control">Assign owner</button>',
+      },
+    })
+    const footer = wrapper.get('.card-footer-controls')
+
+    expect(footer.find('.owner-control').exists()).toBe(true)
+    expect(footer.find('.card-like-controls').exists()).toBe(true)
+    expect(footer.element.firstElementChild).toBe(
+      footer.find('.owner-control').element,
+    )
+    expect(footer.element.lastElementChild).toBe(
+      footer.find('.card-like-controls').element,
+    )
+  })
+
   it('renders an SVG icon for tool buttons that name one', async () => {
     const wrapper = mount(RetroCard, {
       props: {
         iconButtons: [
-          { name: 'edit', label: 'Edit card', title: 'Edit', iconName: 'edit-icon' },
+          {
+            name: 'edit',
+            label: 'Edit card',
+            title: 'Edit',
+            iconName: 'edit-icon',
+          },
           { name: 'delete', label: 'Delete card', title: 'Delete', icon: 'X' },
         ],
       },

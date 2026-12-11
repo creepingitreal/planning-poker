@@ -1,3 +1,11 @@
+.users-panel {
+  .manual-name-error {
+    margin: 8px 0 0;
+    color: var(--color-danger);
+    font-size: 0.75rem;
+  }
+}
+
 .users-list {
   width: 100%;
   display: flex;
@@ -48,13 +56,12 @@
   input.manual-user-input {
     min-width: 0;
     width: 100%;
-    padding: 6px 2px;
+    padding: 6px 10px;
     border: 0;
-    border-bottom: 1px solid var(--color-text-muted);
-    border-radius: 0;
+    border-bottom: 2px solid var(--color-text-muted);
+    border-radius: var(--radius-input);
     background-color: transparent;
     color: var(--color-action-subtle);
-    font: inherit;
     transition: border-color var(--motion-duration-fast) var(--motion-ease);
 
     @media (prefers-reduced-motion: reduce) {
@@ -73,7 +80,7 @@
 
     &:focus {
       outline: none;
-      border-bottom-color: var(--color-action-subtle);
+      border-bottom-color: var(--color-accent);
     }
   }
 }

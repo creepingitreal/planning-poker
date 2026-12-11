@@ -8,6 +8,13 @@
       'retro-card-row': row,
     }"
     :style="retroCardStyle"
+    :draggable="draggable ? 'true' : null"
+    @dragstart="emit('drag-start', $event)"
+    @dragover.prevent="emit('drag-over', $event)"
+    @dragleave="emit('drag-leave', $event)"
+    @drop.prevent="emit('drop', $event)"
+    @dragend="emit('drag-end', $event)"
+    @click="emit('activate', $event)"
   >
     <div v-if="iconButtons.length" class="card-actions">
       <button
@@ -33,30 +40,33 @@
 
     <slot />
 
-    <div v-if="showLike" class="card-like-controls">
-      <button
-        v-if="myLikes > 0"
-        type="button"
-        class="card-unlike-button"
-        aria-label="Remove one of your likes"
-        title="Remove one of your likes"
-        @click="unlikeCard"
-      >
-        <span aria-hidden="true">♡</span>
-      </button>
-      <button
-        type="button"
-        class="card-like-button"
-        :class="{ liked: myLikes > 0 }"
-        :aria-label="likeLabel"
-        :title="likeLabel"
-        @click="likeCard"
-      >
-        <span class="card-like-heart" aria-hidden="true">{{
-          myLikes > 0 ? '♥' : '♡'
-        }}</span>
-        <span>{{ likes }}</span>
-      </button>
+    <div v-if="showLike || $slots.footerAction" class="card-footer-controls">
+      <slot name="footer-action" />
+      <div v-if="showLike" class="card-like-controls">
+        <button
+          v-if="myLikes > 0"
+          type="button"
+          class="card-unlike-button"
+          aria-label="Remove one of your likes"
+          title="Remove one of your likes"
+          @click="unlikeCard"
+        >
+          <span aria-hidden="true">♡</span>
+        </button>
+        <button
+          type="button"
+          class="card-like-button"
+          :class="{ liked: myLikes > 0 }"
+          :aria-label="likeLabel"
+          :title="likeLabel"
+          @click="likeCard"
+        >
+          <span class="card-like-heart" aria-hidden="true">{{
+            myLikes > 0 ? '♥' : '♡'
+          }}</span>
+          <span>{{ likes }}</span>
+        </button>
+      </div>
     </div>
   </component>
 </template>
@@ -100,9 +110,23 @@ const props = defineProps({
     type: Boolean,
     default: true,
   },
+  draggable: {
+    type: Boolean,
+    default: false,
+  },
 })
 
-const emit = defineEmits(['icon-click', 'like', 'unlike'])
+const emit = defineEmits([
+  'icon-click',
+  'like',
+  'unlike',
+  'drag-start',
+  'drag-over',
+  'drag-leave',
+  'drop',
+  'drag-end',
+  'activate',
+])
 
 const cardElement = ref(null)
 

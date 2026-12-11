@@ -4,7 +4,8 @@
   gap: 20px;
   width: 100%;
   flex: 1 1 auto;
-  min-height: 0;
+  /* Keep a column viewport when the toolbar wraps on short screens. */
+  min-height: 420px;
   /* Matches the nav bar's top padding. */
   padding-bottom: 30px;
 
@@ -22,77 +23,31 @@
     padding-top: 6px;
   }
 
-  .retro-timer {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .timer-display {
-    font-size: 1.4rem;
-    font-variant-numeric: tabular-nums;
-    min-width: 3.5ch;
-    text-align: center;
-    margin-left: 6px;
-  }
-
-  .timer-edit-btn {
-    min-height: unset;
-    padding: 2px 6px;
-    border: 1px solid transparent;
-    border-radius: var(--radius-control);
-    background: transparent;
-    color: inherit;
-    font-family: inherit;
-    font-weight: inherit;
-    cursor: pointer;
-
-    &:hover:not(:disabled),
-    &:focus-visible {
-      border-color: var(--color-border);
-    }
-
-    &:disabled {
-      cursor: default;
-      opacity: 1;
-    }
-  }
-
-  .timer-input {
-    width: 5.5ch;
-    min-height: unset;
-    padding: 2px 6px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-control);
-    font-family: inherit;
-  }
-
-  .icon-btn-timer {
-    color: var(--color-accent);
-    font-weight: 800;
-    font-size: 1.3rem;
-
-    &:hover:not(:disabled) {
-      background-color: color-mix(
-        in srgb,
-        var(--color-accent) 15%,
-        transparent
-      );
-    }
-  }
-
-  /* Each row is exactly the visible height so columns never grow with their
-     cards; the cards list inside each column scrolls instead. On narrow
-     screens columns wrap onto extra full-height rows. */
+  /* Two rows fit in the viewport; additional rows scroll in this container. */
   .columns-container {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-    grid-auto-rows: 100%;
+    display: flex;
+    flex-direction: column;
     gap: 20px;
     width: 100%;
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+  }
+
+  .board-row {
+    display: grid;
+    grid-template-columns:
+      repeat(var(--board-columns-per-row), minmax(0, 1fr))
+      28px;
+    grid-auto-rows: 100%;
+    gap: 20px;
+    width: 100%;
+    flex: 0 0 100%;
+    min-height: 0;
+
+    &.board-row-short {
+      flex-basis: calc((100% - 20px) / 2);
+    }
   }
 
   .retro-column {
@@ -110,10 +65,18 @@
     min-height: 0;
   }
 
+  .column-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
   .column-title {
     display: block;
     min-height: unset;
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
     max-width: none;
     padding: 4px;
     border: 1px solid transparent;
@@ -132,12 +95,76 @@
     }
   }
 
+  .delete-board-toggle {
+    flex: 0 0 28px;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    max-height: 28px;
+    box-sizing: border-box;
+    padding: 0;
+    border: 1.5px solid transparent;
+    border-radius: 50%;
+    color: var(--color-danger);
+    font-size: 1.25rem;
+    line-height: 1;
+    transition: border-color var(--motion-duration-fast) var(--motion-ease);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background-color: transparent;
+      border-color: currentColor;
+      color: var(--color-danger);
+    }
+  }
+
+  .empty-board-state {
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 20px;
+    color: var(--color-text);
+    flex: 0 0 calc((100% - 20px) / 2);
+
+    p {
+      margin: 0;
+    }
+  }
+
   .cards-list {
+    position: relative;
     flex: 1 1 auto;
     min-height: 40px;
     overflow-y: auto;
     /* Room for card focus outlines inside the scroll area. */
     padding: 2px;
+  }
+
+  .cards-list-drop-target {
+    border-radius: var(--radius-control);
+    box-shadow: inset 0 0 0 3px var(--color-accent);
+  }
+
+  .retro-board-drop-hint {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    margin: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-control);
+    background-color: var(--color-surface-raised);
+    color: var(--color-on-surface-raised);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    pointer-events: none;
+    transform: translate(-50%, -50%);
   }
 
   /* Cards stack as rows; once they no longer fit the height they flow down
@@ -147,17 +174,86 @@
     display: flex;
     flex-direction: column;
     gap: var(--retro-card-gap);
+    min-height: 100%;
 
     &.two-columns {
       display: block;
       columns: 2;
       column-gap: var(--retro-card-gap);
 
-      > .retro-card {
+      > .retro-card-group {
         break-inside: avoid;
         margin-bottom: var(--retro-card-gap);
       }
     }
+  }
+
+  .retro-card-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    break-inside: avoid;
+  }
+
+  .retro-card-group-stacked {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0;
+
+    > .retro-card {
+      transition:
+        opacity var(--motion-duration-fast) var(--motion-ease),
+        transform var(--motion-duration-fast) var(--motion-ease),
+        box-shadow var(--motion-duration-fast) var(--motion-ease);
+
+      &:hover,
+      &:focus-visible {
+        z-index: 1;
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-control, var(--shadow-small));
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        transition: none;
+
+        &:hover,
+        &:focus-visible {
+          transform: none;
+        }
+      }
+    }
+  }
+
+  .retro-card-stack-count {
+    position: absolute;
+    top: 5px;
+    left: 8px;
+    z-index: 1;
+    padding: 2px 6px;
+    border-radius: var(--radius-control);
+    background-color: color-mix(
+      in srgb,
+      var(--color-surface-raised) 80%,
+      transparent
+    );
+    color: var(--color-on-surface-raised);
+    font-size: 0.75rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
+
+  .stack-status {
+    margin: -12px 0 0;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+  }
+
+  .retro-card-drop-target {
+    z-index: 1;
+    box-shadow: inset 0 0 0 3px var(--color-accent);
   }
 
   /* Cards fade and slide in when added, fade and shrink away when removed or
@@ -193,7 +289,7 @@
   }
 
   /* Matches the round icon-only buttons used for closing the side panel and
-     adding or removing wheel names, in the brand green. */
+     adding or removing wheel names. */
   .add-card-toggle {
     align-self: flex-end;
     flex: 0 0 auto;
@@ -223,6 +319,44 @@
   }
 
   .add-card-icon {
+    display: block;
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.25;
+    stroke-linecap: round;
+  }
+
+  .add-board-toggle {
+    align-self: start;
+    justify-self: start;
+    flex: 0 0 28px;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
+    max-height: 28px;
+    box-sizing: border-box;
+    padding: 0;
+    border: 1.5px solid transparent;
+    border-radius: 50%;
+    color: var(--color-text);
+    transition: border-color var(--motion-duration-fast) var(--motion-ease);
+
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+
+    &:hover:not(:disabled),
+    &:focus-visible {
+      background-color: transparent;
+      border-color: currentColor;
+      color: var(--color-text);
+    }
+  }
+
+  .add-board-icon {
     display: block;
     width: 14px;
     height: 14px;

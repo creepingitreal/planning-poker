@@ -1,80 +1,87 @@
-// In-memory state shared across the poker and retro socket handlers.
-// Everything here lives only for the lifetime of the process (no persistence).
+// In-memory state for every room. It lives only for the lifetime of the
+// process (no persistence). Each room holds its participants, poker round,
+// retro board and timer together, so cleaning up a room is a single delete.
 
-export const rooms = {} // roomId -> { [participantId]: {user, vote, color, socketId} }
-export const roomNames = {} // roomId -> roomName
-export const lockedRooms = new Set() // roomIds that are invite-only
-export const roomHosts = {} // roomId -> participantId of current host
-export const joinOrder = {} // roomId -> participant ids in join order (oldest first)
+import { randomBytes, randomUUID } from 'node:crypto'
+import { newRetroBoard, newRetroTimer } from './retroBoard.js'
 
-export const addParticipant = (roomId, participantId) => {
-  if (!joinOrder[roomId]) joinOrder[roomId] = []
-  joinOrder[roomId].push(participantId)
-}
+// Empty rooms are kept for as long as the client restores a saved session, so
+// a refresh or a short break doesn't wipe the room.
+export const ROOM_GRACE_MS = 24 * 60 * 60 * 1000
 
-export const newParticipant = ({ participantId, user, color, socketId }) => ({
-  participantId,
+export const createState = () => ({
+  rooms: new Map(), // roomId -> room
+  timerIntervals: new Map(), // roomId -> interval handle (never broadcast)
+})
+
+// The room ID doubles as the invite: it is the only way into a locked room, so
+// it must be unguessable.
+export const newRoomId = () => randomBytes(12).toString('base64url')
+
+// Private to one participant in one room. Sent only to that participant and
+// presented again to rejoin as the same person.
+export const newSessionToken = () => randomBytes(32).toString('base64url')
+
+export const newRoom = ({ id, name, locked = false }) => ({
+  id,
+  name,
+  locked,
+  participants: new Map(), // participantId -> participant, in join order
+  hostId: null,
+  revealed: false,
+  board: newRetroBoard(),
+  timer: newRetroTimer(),
+  emptySince: null,
+})
+
+export const newParticipant = ({ user, color, socketId }) => ({
+  id: randomUUID(),
+  token: newSessionToken(),
   user,
   vote: null,
   color,
   socketId,
 })
 
-export const participantForSocket = (roomId, socketId) =>
-  Object.values(rooms[roomId] ?? {}).find(
-    (participant) => participant.socketId === socketId,
-  )
+export const participantForSocket = (room, socketId) => {
+  if (!room || !socketId) return undefined
+  for (const participant of room.participants.values()) {
+    if (participant.socketId === socketId) return participant
+  }
+  return undefined
+}
 
-const DEFAULT_RETRO_COLUMNS = () => [
-  { id: 'went-well', title: 'Went Well' },
-  { id: 'to-improve', title: 'To Improve' },
-  { id: 'action-items', title: 'Action Items' },
-]
+export const participantForToken = (room, token) => {
+  if (typeof token !== 'string' || !token) return undefined
+  for (const participant of room.participants.values()) {
+    if (participant.token === token) return participant
+  }
+  return undefined
+}
 
-// roomId -> { columns: [{id, title}], cards: [{id, columnId, authorId: participantId, text, likes: { [participantId]: count }}], revealed: bool, hasBeenRevealed: bool }
-// The client receives `likes` as the total tally and `myLikes` as its own count.
-export const retroBoards = {}
+export const isConnected = (participant) => Boolean(participant?.socketId)
 
-export const DEFAULT_TIMER_DURATION = 5 * 60 // 5 minutes, in seconds
-export const MAX_TIMER_DURATION = 99 * 60 + 59 // 99:59, in seconds
+export const hasConnectedParticipants = (room) =>
+  [...room.participants.values()].some(isConnected)
 
-// roomId -> { duration, remaining, running }
-export const retroTimers = {}
-// roomId -> Node interval handle (kept separate so it isn't serialized/broadcast)
-export const retroTimerIntervals = {}
-
-export const newRetroBoard = () => ({
-  columns: DEFAULT_RETRO_COLUMNS(),
-  cards: [],
-  revealed: false,
-  hasBeenRevealed: false,
-})
-export const newRetroTimer = () => ({
-  duration: DEFAULT_TIMER_DURATION,
-  remaining: DEFAULT_TIMER_DURATION,
-  running: false,
-})
-
-let cardIdCounter = 0
-export const nextCardId = () => `card-${Date.now()}-${cardIdCounter++}`
-export const nextColumnId = () => `board-${Date.now()}-${cardIdCounter++}`
-
-export const stopRetroTimerInterval = (roomId) => {
-  if (retroTimerIntervals[roomId]) {
-    clearInterval(retroTimerIntervals[roomId])
-    delete retroTimerIntervals[roomId]
+export const stopTimerInterval = (state, roomId) => {
+  const interval = state.timerIntervals.get(roomId)
+  if (interval) {
+    clearInterval(interval)
+    state.timerIntervals.delete(roomId)
   }
 }
 
-// Called once a room has no connected participants left, to avoid leaking
-// timer intervals and unbounded state growth for abandoned rooms.
-export const cleanupRoom = (roomId) => {
-  stopRetroTimerInterval(roomId)
-  delete rooms[roomId]
-  delete roomNames[roomId]
-  delete roomHosts[roomId]
-  delete joinOrder[roomId]
-  delete retroBoards[roomId]
-  delete retroTimers[roomId]
-  lockedRooms.delete(roomId)
+// Deletes rooms that have been empty for longer than the grace period.
+// Returns the IDs of the rooms removed.
+export const sweepEmptyRooms = (state, now, graceMs = ROOM_GRACE_MS) => {
+  const removed = []
+  for (const [roomId, room] of state.rooms) {
+    if (room.emptySince !== null && now - room.emptySince >= graceMs) {
+      stopTimerInterval(state, roomId)
+      state.rooms.delete(roomId)
+      removed.push(roomId)
+    }
+  }
+  return removed
 }

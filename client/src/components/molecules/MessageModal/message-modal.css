@@ -50,6 +50,16 @@
     --modal-accent: var(--color-success);
   }
 
+  &.compact {
+    width: min(360px, calc(100% - 32px));
+    padding: 20px;
+
+    .message-modal-actions {
+      margin-top: 16px;
+      padding-top: 12px;
+    }
+  }
+
   .message-modal-title {
     display: flex;
     align-items: center;

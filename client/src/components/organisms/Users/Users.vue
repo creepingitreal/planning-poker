@@ -4,7 +4,7 @@
       <li v-for="player in roomUsers" :key="player.id" class="users-list-item">
         <span
           class="user-colour-dot"
-          :style="{ backgroundColor: participantColours[player.user] }"
+          :style="{ backgroundColor: player.color }"
         ></span>
         <span>{{ player.user }}{{ player.isCurrentUser ? ' (you)' : '' }}</span>
         <small>In session</small>
@@ -16,7 +16,7 @@
       >
         <span
           class="user-colour-dot"
-          :style="{ backgroundColor: participantColours[name] }"
+          :style="{ backgroundColor: manualColours[name] }"
         ></span>
         <span>{{ name }}</span>
         <button
@@ -46,6 +46,7 @@
         class="manual-user-input"
         placeholder="Add someone outside the session"
         aria-label="Add someone outside the session"
+        @input="clearDuplicateError"
       />
       <button
         type="submit"
@@ -55,13 +56,21 @@
         +
       </button>
     </form>
+    <p
+      v-if="duplicateError"
+      class="manual-name-error"
+      role="status"
+      aria-live="polite"
+    >
+      {{ duplicateError }}
+    </p>
   </div>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue'
-import socket from '../../../../socket.js'
-import { allocateRoomParticipantColours } from '../../../js/roomNav.js'
+import socket from '../../../js/socket.js'
+import { allocateManualNameColours } from '../../../js/roomNav.js'
 import './users.css'
 
 const props = defineProps({
@@ -85,6 +94,7 @@ const props = defineProps({
 
 const emit = defineEmits(['close', 'update:manualNames'])
 const newName = ref('')
+const duplicateError = ref('')
 
 const roomUsers = computed(() =>
   Object.entries(props.players).map(([id, player]) => ({
@@ -95,24 +105,17 @@ const roomUsers = computed(() =>
   })),
 )
 
-const participantColours = computed(() => {
-  const assignedColours = Object.fromEntries(
-    roomUsers.value
-      .filter((player) => player.user && player.color)
-      .map((player) => [player.user, player.color]),
-  )
-  const participantNames = [
-    ...new Set([
-      ...roomUsers.value.map((player) => player.user).filter(Boolean),
-      ...props.manualNames,
-    ]),
-  ]
-
-  return allocateRoomParticipantColours(participantNames, assignedColours)
-})
+const manualColours = computed(() =>
+  allocateManualNameColours(
+    props.manualNames,
+    roomUsers.value.map((player) => player.color),
+  ),
+)
 
 const addManualName = () => {
   const name = newName.value.trim()
+  if (!name) return
+
   const alreadyIncluded = [...roomUsers.value, ...props.manualNames].some(
     (participant) => {
       const participantName =
@@ -121,10 +124,18 @@ const addManualName = () => {
     },
   )
 
-  if (!name || alreadyIncluded) return
+  if (alreadyIncluded) {
+    duplicateError.value = `${name} is already on the list`
+    return
+  }
 
+  duplicateError.value = ''
   emit('update:manualNames', [...props.manualNames, name])
   newName.value = ''
+}
+
+const clearDuplicateError = () => {
+  duplicateError.value = ''
 }
 
 const removeManualName = (name) => {

@@ -1,7 +1,11 @@
 <template>
   <div class="side-panel-wrapper">
     <Transition name="side-panel-backdrop">
-      <div class="side-panel-backdrop" v-if="showPanel" @click="closePanel"></div>
+      <div
+        class="side-panel-backdrop"
+        v-if="showPanel"
+        @click="closePanel"
+      ></div>
     </Transition>
     <aside
       class="side-panel"
@@ -46,7 +50,7 @@
           class="content-item dashboard"
           title="Go to dashboard"
           aria-label="Go to dashboard"
-          @click="showPanel = false"
+          @click="showPanel = true"
         >
           <span class="content-title">
             <Icon name="dashboard-icon" class-name="icon small" />

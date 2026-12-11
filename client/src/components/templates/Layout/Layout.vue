@@ -39,7 +39,7 @@ import NavBar from '../../organisms/NavBar/NavBar.vue'
 import SidePanel from '../../organisms/SidePanel/SidePanel.vue'
 import { computed, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import './layout.css'
 import {
   activeTool,

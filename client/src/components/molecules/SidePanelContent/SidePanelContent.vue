@@ -3,7 +3,7 @@
     <div class="content-title" @click="$emit('openPanel')">
       <Icon :name="iconName" class-name="icon small" />
       <Transition name="side-panel-fade">
-        <h2 v-if="showPanel" class="title">{{title}}</h2>
+        <h2 v-if="showPanel" class="title">{{ title }}</h2>
       </Transition>
     </div>
 
@@ -41,13 +41,13 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
-//   openPanel: {
-//     type: Boolean,
-//     required: true,
-//   },
-});
+  //   openPanel: {
+  //     type: Boolean,
+  //     required: true,
+  //   },
+})
 
-const emits = defineEmits(['openPanel']);
+const emits = defineEmits(['openPanel'])
 
 // Height can't transition to or from `auto`, so the body is animated between
 // 0 and its measured height, letting the sections below glide rather than jump.

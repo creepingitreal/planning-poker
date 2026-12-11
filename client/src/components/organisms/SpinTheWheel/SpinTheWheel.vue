@@ -23,7 +23,7 @@
       <template #default>
         <button
           class="spin-button"
-          :disabled="isSpinning || !participantNames.length"
+          :disabled="isSpinning || !participants.length"
           @click="handleSpinButtonClick"
         >
           <Icon name="arrow-icon" class="spinner-arrow" />
@@ -36,7 +36,7 @@
 <script>
 import VueWheelSpinner from 'vue-wheel-spinner'
 import { getContrastingTextColour } from '../../../../../shared/colourAllocation.mjs'
-import { allocateRoomParticipantColours } from '../../../js/roomNav.js'
+import { allocateManualNameColours } from '../../../js/roomNav.js'
 import './spin-the-wheel.css'
 
 export default {
@@ -76,31 +76,30 @@ export default {
     }
   },
   computed: {
-    onlineNames() {
-      return Object.values(this.players)
-        .map((player) => player.user)
-        .filter(Boolean)
-    },
-    participantNames() {
-      return [...new Set([...this.onlineNames, ...this.manualNames])]
-    },
-    assignedColors() {
-      return Object.values(this.players).reduce((colors, player) => {
-        if (player.user && player.color) colors[player.user] = player.color
-        return colors
-      }, {})
-    },
-    participantColors() {
-      return allocateRoomParticipantColours(
-        this.participantNames,
-        this.assignedColors,
+    // One entry per person in the room, so people who share a name each get a
+    // slice in their own server colour, then hand-added names that aren't
+    // already in the room.
+    participants() {
+      const seats = Object.values(this.players).filter((player) => player.user)
+      const inRoom = new Set(seats.map((player) => player.user.toLowerCase()))
+      const manual = [...new Set(this.manualNames)].filter(
+        (name) => !inRoom.has(name.toLowerCase()),
       )
+      const manualColours = allocateManualNameColours(
+        manual,
+        seats.map((player) => player.color),
+      )
+
+      return [
+        ...seats.map((player) => ({ name: player.user, color: player.color })),
+        ...manual.map((name) => ({ name, color: manualColours[name] })),
+      ]
     },
     slices() {
-      return this.participantNames.map((name) => ({
-        color: this.participantColors[name],
+      return this.participants.map(({ name, color }) => ({
+        color,
         text: this.showSliceNames ? name : '',
-        textColor: getContrastingTextColour(this.participantColors[name]),
+        textColor: getContrastingTextColour(color),
       }))
     },
     safeWinnerIndex() {
@@ -122,7 +121,7 @@ export default {
     onSpinEnd(reportedIndex) {
       this.isSpinning = false
       const index = this.getLandedSliceIndex() ?? reportedIndex
-      const name = this.participantNames[index]
+      const name = this.participants[index]?.name
       this.winnerResult = name ? { text: name } : null
     },
     // The spinner always reports the index it was asked for, and its landing
@@ -131,7 +130,7 @@ export default {
     getLandedSliceIndex() {
       const canvas = this.$refs.spinner?.$el?.querySelector?.('canvas')
       const match = canvas?.style.transform.match(/(-?[\d.]+)deg/)
-      const count = this.participantNames.length
+      const count = this.participants.length
       if (!match || !count) return null
       const pointerOnWheel =
         (((this.cursorAngle - Number(match[1])) % 360) + 360) % 360

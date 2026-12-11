@@ -11,20 +11,27 @@
           {{ roomId ? roomName || 'Join Session' : 'Join or start a session' }}
         </h1>
 
-        <input
-          v-if="!roomId"
-          v-model="roomNameInput"
-          placeholder="Sprint Name"
-          @keyup.enter="createRoom"
-        />
+        <div v-if="!roomId" class="join-field">
+          <label for="session-name">Session name</label>
+          <input
+            id="session-name"
+            v-model="roomNameInput"
+            placeholder="Sprint Name"
+            @keyup.enter="createRoom"
+          />
+        </div>
 
-        <input
-          v-model="name"
-          type="text"
-          placeholder="Username *"
-          autocomplete="given-name"
-          @keyup.enter="roomId ? joinRoom() : createRoom()"
-        />
+        <div class="join-field">
+          <label for="participant-name">Your name *</label>
+          <input
+            id="participant-name"
+            v-model="name"
+            type="text"
+            placeholder="Username *"
+            autocomplete="given-name"
+            @keyup.enter="roomId ? joinRoom() : createRoom()"
+          />
+        </div>
       </div>
 
       <div class="button-section">
@@ -49,14 +56,15 @@
 </template>
 
 <script setup>
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import './join-room.css'
 import BrandLogo from '@brand/logo.svg?component'
 import { onMounted, onUnmounted, ref } from 'vue'
-import { generateRoomId, randomNameGenerator } from '../../../js/generators.js'
+import { randomNameGenerator } from '../../../js/generators.js'
 import { useRouter } from 'vue-router'
 import { setCurrentRoom, TOOLS } from '../../../js/roomNav.js'
 import { showMessage } from '../../../js/messages.js'
+import { removeSession, saveSession } from '../../../js/session.js'
 import { brand } from '../../../brand/index.js'
 
 const router = useRouter()
@@ -68,27 +76,8 @@ let inviteTool = invite.inviteTool
 const roomName = ref('')
 
 const name = ref('')
-const room = ref({
-  roomId: '',
-  roomName: '',
-})
 const roomNameInput = ref('')
 const locked = ref(false)
-const clientId = localStorage.getItem('poker_client_id') || crypto.randomUUID()
-localStorage.setItem('poker_client_id', clientId)
-
-const saveSession = (roomData, userName) => {
-  localStorage.setItem(
-    `poker_session_${roomData.roomId}`,
-    JSON.stringify({
-      room: roomData,
-      name: userName,
-      clientId,
-      savedAt: Date.now(),
-    }),
-  )
-}
-
 const joinRoom = () => {
   if (!name.value) {
     showMessage('Please enter your name', { variant: 'warning' })
@@ -106,8 +95,6 @@ const joinRoom = () => {
       roomName: roomId.value ? '' : roomNameInput.value,
     },
     user: name.value,
-    clientId,
-    fromLink: !!roomId.value,
   })
 }
 
@@ -117,23 +104,20 @@ const createRoom = () => {
     return
   }
 
-  room.value.roomName = roomNameInput.value || randomNameGenerator()
-  room.value.roomId = generateRoomId()
-
+  // The server generates the room ID and returns it in roomJoined.
   socket.emit('createRoom', {
-    room: { ...room.value, locked: locked.value },
+    room: {
+      roomName: roomNameInput.value || randomNameGenerator(),
+      locked: locked.value,
+    },
     user: name.value,
-    clientId,
   })
 
   locked.value = false
 }
 
-const handleRoomJoined = ({ roomId, roomName }) => {
-  room.value.roomId = roomId
-  room.value.roomName = roomName
-
-  saveSession(room.value, name.value)
+const handleRoomJoined = ({ roomId, roomName, sessionToken }) => {
+  saveSession({ roomId, roomName }, name.value, sessionToken)
   setCurrentRoom(roomId, roomName)
 
   const tool = inviteTool
@@ -147,7 +131,7 @@ const handleRoomJoined = ({ roomId, roomName }) => {
 
 const handleRoomError = ({ message }) => {
   if (message.includes('Session not found')) {
-    localStorage.removeItem(`poker_session_${roomId.value}`)
+    removeSession(roomId.value)
     roomId.value = ''
     roomName.value = ''
     inviteTool = ''

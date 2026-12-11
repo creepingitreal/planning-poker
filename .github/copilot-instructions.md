@@ -12,12 +12,13 @@ Real-time Planning Poker, Retro, and Spin-the-Wheel app: Vue 3 + Vite client, No
 ## Core Principles
 
 1. **Server is authoritative.** Room, vote, retro, and timer state is owned by `server/state.js`. The client emits intent and renders the state the server broadcasts. Don't keep a parallel client copy or apply optimistic updates unless the existing workflow already does.
-2. **Socket events are a contract.** Event names and payload shapes (e.g. `castVote`, `addCard`, participant `{ participantId, user, vote, color, socketId }`) must change on the client and server in the same change. Send the smallest payload the server needs.
+2. **Socket events are a contract.** Event names and payload shapes (e.g. `castVote`, `addCard`, the `updateRoom` player `{ user, vote, color }` keyed by socket ID) must change on the client and server in the same change. Send the smallest payload the server needs.
 3. **Validate on the server.** Treat every socket payload as untrusted: check the room exists, the sender is a participant, and inputs are the expected type and length. Fail safely rather than throwing.
-4. **Shared logic lives in `shared/`.** Put logic that both sides need in `shared/*.mjs`. Don't copy it into `client/` or `server/`. Keep it dependency-free and framework-agnostic.
-5. **Brand-agnostic UI.** Never hardcode colours, fonts, logos, or the app name in components. Use the CSS custom properties from the brand `tokens.css` and the `@brand` alias. A new brand must work without editing Vue components.
-6. **Simple, surgical changes.** Solve the request with the least code. Don't add dependencies, abstractions, or files unless clearly needed. Reuse existing components (e.g. `ButtonSection`) and helpers before writing new ones. Remove dead code you create.
-7. **Accessible by default.** Use semantic elements (`button`, `label`, `dialog`, lists). Every control needs an accessible name. Interactions must work by keyboard with a visible focus state. Don't convey meaning by colour alone, because participant colours are random. Use `getContrastingTextColour` for text on coloured backgrounds.
+4. **Action Item rules.** Only revealed cards on the **Action Items** board can be assigned, and Action Items cards cannot be stacked. Enforce these rules on the server as well as in the UI.
+5. **Shared logic lives in `shared/`.** Put logic that both sides need in `shared/*.mjs`. Don't copy it into `client/` or `server/`. Keep it dependency-free and framework-agnostic.
+6. **Brand-agnostic UI.** Never hardcode colours, fonts, logos, or the app name in components. Use the CSS custom properties from the brand `tokens.css` and the `@brand` alias. A new brand must work without editing Vue components.
+7. **Simple, surgical changes.** Solve the request with the least code. Don't add dependencies, abstractions, or files unless clearly needed. Reuse existing components (e.g. `ButtonSection`) and helpers before writing new ones. Remove dead code you create.
+8. **Accessible by default.** Use semantic elements (`button`, `label`, `dialog`, lists). Every control needs an accessible name. Interactions must work by keyboard with a visible focus state. Don't convey meaning by colour alone, because participant colours are random. Use `getContrastingTextColour` for text on coloured backgrounds.
 
 ## Code Style
 

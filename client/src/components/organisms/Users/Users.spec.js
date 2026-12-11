@@ -1,10 +1,10 @@
 import { mount } from '@vue/test-utils'
 import { describe, expect, it } from 'vitest'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import Users from './Users.vue'
 
 describe('Users', () => {
-  it('labels only the current participant, even when names match', () => {
+  it('labels only the current participant and colours each seat, even when names match', () => {
     const wrapper = mount(Users, {
       props: {
         players: {
@@ -19,6 +19,12 @@ describe('Users', () => {
       .findAll('.users-list-item')
       .map((row) => row.findAll('span')[1].text())
     expect(names).toEqual(['Alex (you)', 'Alex', 'Guest'])
+    const dots = wrapper
+      .findAll('.user-colour-dot')
+      .map((dot) => dot.element.style.backgroundColor)
+    expect(dots.slice(0, 2)).toEqual(['rgb(18, 52, 86)', 'rgb(171, 205, 239)'])
+    expect(dots[2]).toMatch(/^rgb\(/)
+    expect(new Set(dots).size).toBe(3)
   })
 
   it('shows the empty state and hides manual controls by default', () => {
@@ -52,8 +58,20 @@ describe('Users', () => {
     expect(wrapper.get('input').element.value).toBe('')
   })
 
-  it.each(['   ', ' alex ', 'GUEST'])(
-    'rejects blank or duplicate name %j',
+  it('rejects a blank manual name', async () => {
+    const wrapper = mount(Users, {
+      props: { allowManual: true },
+    })
+
+    await wrapper.get('input').setValue('   ')
+    await wrapper.get('form').trigger('submit')
+
+    expect(wrapper.emitted('update:manualNames')).toBeUndefined()
+    expect(wrapper.find('[role="status"]').exists()).toBe(false)
+  })
+
+  it.each([' alex ', 'GUEST'])(
+    'announces duplicate manual name %j and preserves the input',
     async (name) => {
       const wrapper = mount(Users, {
         props: {
@@ -67,6 +85,16 @@ describe('Users', () => {
       await wrapper.get('form').trigger('submit')
 
       expect(wrapper.emitted('update:manualNames')).toBeUndefined()
+      expect(wrapper.get('input').element.value).toBe(name)
+      expect(wrapper.get('[role="status"]').text()).toBe(
+        `${name.trim()} is already on the list`,
+      )
+      expect(wrapper.get('[role="status"]').attributes('aria-live')).toBe(
+        'polite',
+      )
+
+      await wrapper.get('input').setValue('New guest')
+      expect(wrapper.find('[role="status"]').exists()).toBe(false)
     },
   )
 

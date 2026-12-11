@@ -27,8 +27,17 @@
     width: 100%;
     height: 100%;
     line-height: 1.2;
+    font-weight: 600;
     overflow-wrap: break-word;
     overflow: hidden;
+  }
+
+  &[draggable='true'] {
+    cursor: grab;
+
+    &:active {
+      cursor: grabbing;
+    }
   }
 
   textarea {
@@ -43,13 +52,48 @@
     height: 100%;
   }
 
-  .card-like-controls {
+  .card-footer-controls {
     position: absolute;
     right: 10px;
     bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  button.icon-only {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    min-width: 18px;
+    height: 18px;
+    min-height: 18px;
+    max-height: 18px;
+    padding: 0;
+    color: var(--color-card-icon);
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 18px;
+    background-color: transparent;
+    box-shadow: 0 0 0 0 transparent;
+    transition:
+      background-color var(--motion-duration) ease-out,
+      box-shadow var(--motion-duration) ease-out,
+      color var(--motion-duration) ease-out;
+
+    &:hover:not(:disabled) {
+      background-color: transparent;
+      color: var(--color-accent);
+      opacity: 1;
+    }
+  }
+
+  .card-like-controls {
     display: inline-flex;
     align-items: center;
     gap: 0;
+    margin-left: auto;
   }
 
   .card-like-button,
@@ -131,51 +175,13 @@
     align-self: flex-end;
     align-items: center;
     gap: 6px;
-
-    /* Every tool is the same 18px square so icons line up on one centre. */
-    button.icon-only {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 18px;
-      min-width: 18px;
-      height: 18px;
-      min-height: 18px;
-      max-height: 18px;
-      padding: 0;
-      line-height: 18px;
-    }
   }
 
-  .icon-btn-add,
-  .icon-btn-edit,
-  .icon-btn-delete {
-    color: white;
-    font-size: 18px;
-    line-height: 18px;
-    font-weight: 800;
-    /* Start from a zero-size transparent ring so the active ring and fill
-       animate together; ease-out keeps the change from lagging. */
-    background-color: transparent;
-    box-shadow: 0 0 0 0 rgb(255 255 255 / 0);
-    transition:
-      background-color var(--motion-duration-fast) ease-out,
-      box-shadow var(--motion-duration-fast) ease-out,
-      color var(--motion-duration-fast) ease-out;
-
-    &:hover:not(:disabled) {
-      background-color: transparent;
-      color: var(--color-accent);
-      opacity: 1;
-    }
-  }
-
-  /* The ring adds space around the active pencil without changing its
-     18px box, so it stays aligned with the other tools. */
-  .icon-btn-edit.is-editing,
-  .icon-btn-edit.is-editing:hover:not(:disabled) {
-    background-color: white;
-    box-shadow: 0 0 0 5px white;
+  /* The ring adds space without changing the icon's 18px box. */
+  button.icon-only.is-active,
+  button.icon-only.is-active:hover:not(:disabled) {
+    background-color: var(--color-card-icon);
+    box-shadow: 0 0 0 5px var(--color-card-icon);
     color: var(--color-accent);
     opacity: 1;
   }
@@ -184,9 +190,7 @@
     .card-like-heart,
     .card-like-button,
     .card-unlike-button,
-    .icon-btn-add,
-    .icon-btn-edit,
-    .icon-btn-delete {
+    button.icon-only {
       transition: none;
     }
   }
@@ -200,7 +204,7 @@
   align-items: center;
   align-content: center;
   column-gap: 8px;
-  row-gap: 2px;
+  row-gap: 8px;
   width: 100%;
   height: auto;
   min-height: var(--retro-card-row-height, 44px);
@@ -210,6 +214,7 @@
   .card-text {
     display: block;
     flex: 1 1 0;
+    padding: 0 8px;
     min-width: 0;
     height: auto;
     align-self: center;
@@ -230,12 +235,22 @@
     align-self: auto;
   }
 
-  /* Likes sit on their own line below the card content. */
-  .card-like-controls {
+  /* Footer actions and likes sit on their own line below the card content. */
+  .card-footer-controls {
     position: static;
     display: flex;
     flex: 1 0 100%;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .card-like-controls {
+    position: static;
+    display: flex;
+    flex: 0 0 auto;
     justify-content: flex-end;
+    margin-left: auto;
   }
 
   /* Expanded rows grow to show the full text. */

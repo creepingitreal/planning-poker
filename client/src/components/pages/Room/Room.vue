@@ -25,6 +25,7 @@
             v-show="activeTool === 'poker'"
             :room="room"
             :players="players"
+            :revealed="pokerRevealed"
           />
         </Transition>
         <Transition name="tool-fade">
@@ -44,7 +45,7 @@ import GameBoard from '../../organisms/Poker/Poker.vue'
 import RetroBoard from '../../organisms/RetroBoard/RetroBoard.vue'
 import SpinTheWheel from '../../organisms/SpinTheWheel/SpinTheWheel.vue'
 import './room.css'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   activeTool,
@@ -55,55 +56,35 @@ import {
   setCurrentRoom,
   TOOLS,
 } from '../../../js/roomNav.js'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import { showMessage } from '../../../js/messages.js'
+import { loadSession, removeSession, saveSession } from '../../../js/session.js'
+import {
+  defaultRetroColumns,
+  newRetroTimer,
+} from '../../../../../shared/retroDefaults.mjs'
 
 const route = useRoute()
 const router = useRouter()
 
 const joined = ref(false)
+// True between sending joinRoom and the server's reply, so an error in that
+// window is treated as a failed (re)join rather than a failed action.
+let awaitingJoin = false
 const name = ref('')
 const room = ref({
   roomId: route.params.roomId,
   roomName: '',
 })
-const shareUrl = ref('')
 const players = roomPlayers
-const hostId = ref(null)
+const pokerRevealed = ref(false)
 const createEmptyBoard = () => ({
-  columns: [
-    { id: 'went-well', title: 'Went Well' },
-    { id: 'to-improve', title: 'To Improve' },
-    { id: 'action-items', title: 'Action Items' },
-  ],
+  columns: defaultRetroColumns(),
   cards: [],
   revealed: false,
 })
 const board = ref(createEmptyBoard())
-const timer = ref({ duration: 300, remaining: 300, running: false })
-
-const copied = ref(false)
-const clientId = localStorage.getItem('poker_client_id') || crypto.randomUUID()
-localStorage.setItem('poker_client_id', clientId)
-
-const formattedTime = computed(() => {
-  const total = Math.max(0, timer.value?.remaining ?? 0)
-  const minutes = Math.floor(total / 60)
-  const seconds = total % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-})
-
-const saveSession = (roomData, userName) => {
-  localStorage.setItem(
-    `poker_session_${roomData.roomId}`,
-    JSON.stringify({
-      room: roomData,
-      name: userName,
-      clientId,
-      savedAt: Date.now(),
-    }),
-  )
-}
+const timer = ref(newRetroTimer())
 
 const syncToolQuery = (tool) => {
   if (!joined.value || route.query.tool === tool) return
@@ -140,13 +121,14 @@ const setTimer = (duration) => {
   socket.emit('resetTimer', { roomId: room.value.roomId, duration })
 }
 
-const handleRoomJoined = ({ roomId, roomName }) => {
+const handleRoomJoined = ({ roomId, roomName, sessionToken }) => {
   room.value.roomId = roomId
   room.value.roomName = roomName
 
-  saveSession(room.value, name.value)
+  saveSession(room.value, name.value, sessionToken)
   setCurrentRoom(roomId, roomName)
 
+  awaitingJoin = false
   joined.value = true
   activateRoom()
 }
@@ -162,20 +144,16 @@ const redirectToJoin = () => {
 const handleRoomError = ({ message }) => {
   showMessage(message, { variant: 'error' })
 
-  if (!joined.value) {
-    localStorage.removeItem(`poker_session_${route.params.roomId}`)
+  if (!joined.value || awaitingJoin) {
+    awaitingJoin = false
+    removeSession(route.params.roomId)
     redirectToJoin()
   }
 }
 
-const handleUpdateRoom = ({
-  shareUrl: url,
-  roomName,
-  hostId: currentHostId,
-}) => {
-  if (url) shareUrl.value = url
+const handleUpdateRoom = ({ roomName, revealed }) => {
   if (roomName) room.value.roomName = roomName
-  hostId.value = currentHostId ?? null
+  if (typeof revealed === 'boolean') pokerRevealed.value = revealed
 }
 
 const handleUpdateBoard = ({ board: boardData }) => {
@@ -192,33 +170,32 @@ socket.on('updateRoom', handleUpdateRoom)
 socket.on('updateBoard', handleUpdateBoard)
 socket.on('updateTimer', handleUpdateTimer)
 
-onMounted(() => {
-  const saved = localStorage.getItem(`poker_session_${route.params.roomId}`)
+const joinSavedSession = () => {
+  const session = loadSession(route.params.roomId)
 
-  if (saved) {
-    const session = JSON.parse(saved)
-    const twentyFourHours = 24 * 60 * 60 * 1000
-
-    if (Date.now() - session.savedAt < twentyFourHours) {
-      room.value = session.room
-      name.value = session.name
-
-      socket.emit('joinRoom', {
-        room: session.room,
-        user: session.name,
-        clientId: session.clientId || clientId,
-        fromLink: true,
-      })
-      return
-    }
-
-    localStorage.removeItem(`poker_session_${route.params.roomId}`)
+  if (!session) {
+    redirectToJoin()
+    return
   }
 
-  redirectToJoin()
-})
+  room.value = session.room
+  name.value = session.name
+  awaitingJoin = true
+  socket.emit('joinRoom', {
+    room: session.room,
+    user: session.name,
+    sessionToken: session.sessionToken,
+  })
+}
+
+// A reconnect gives the socket a new ID that the server doesn't know, so
+// rejoin with the saved session token to take back the same seat.
+socket.io.on('reconnect', joinSavedSession)
+
+onMounted(joinSavedSession)
 
 onUnmounted(() => {
+  socket.io.off('reconnect', joinSavedSession)
   socket.off('roomJoined', handleRoomJoined)
   socket.off('roomError', handleRoomError)
   socket.off('updateRoom', handleUpdateRoom)

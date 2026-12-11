@@ -1,285 +1,125 @@
-// Retro Board socket event handlers: cards, reveal, and the shared countdown timer.
+// Retro board and shared timer socket handlers. Any connected participant may
+// change the board or run the timer; everyone else is ignored.
 
+import { onSafe } from './safeHandler.js'
+import { memberOf } from './rooms.js'
+import { stopTimerInterval } from './state.js'
 import {
-  rooms,
-  retroBoards,
-  retroTimers,
-  retroTimerIntervals,
+  assignCard,
+  addCard,
+  addColumn,
+  boardForParticipant,
+  bringCardToFront,
+  deleteCard,
+  deleteColumn,
+  editCard,
+  likeCard,
   newRetroBoard,
-  newRetroTimer,
-  nextCardId,
-  nextColumnId,
-  stopRetroTimerInterval,
-  participantForSocket,
-  MAX_TIMER_DURATION,
-} from './state.js'
+  pauseTimer,
+  resetTimer,
+  setBoardRevealed,
+  stackCards,
+  startTimer,
+  tickTimer,
+  unstackCard,
+  unlikeCard,
+  updateColumnTitle,
+} from './retroBoard.js'
 
-export const ensureRetroState = (roomId) => {
-  if (!retroBoards[roomId]) retroBoards[roomId] = newRetroBoard()
-  if (!retroTimers[roomId]) retroTimers[roomId] = newRetroTimer()
-}
+const colourLookup = (room) => (participantId) =>
+  room.participants.get(participantId)?.color
 
-// Cards are private to their author until the board is revealed. Each connected
-// socket in the room gets its own filtered view: its own cards are visible
-// during drafting, and everyone else's cards are hidden until reveal. After a
-// board has been revealed, hiding it masks cards for their authors as well, but
-// authors still receive their own text so they can expand, edit, or delete them.
-const boardForRecipient = (roomId, recipientSocketId) => {
-  const board = retroBoards[roomId]
-  if (!board) return null
-
-  const recipient = participantForSocket(roomId, recipientSocketId)
-  if (!recipient) return null
-  const recipientId = recipient.participantId
-
-  const cards = board.cards.map((card) => {
-    const likes = normalizeLikes(card.likes)
-    card.likes = likes
-    const likeTally = totalLikes(likes)
-    const myLikes = likes[recipientId] ?? 0
-    const isOwn = card.authorId === recipientId
-    const authorColor =
-      card.color ?? rooms[roomId]?.[card.authorId]?.color ?? null
-
-    if (board.revealed || (isOwn && !board.hasBeenRevealed)) {
-      return {
-        id: card.id,
-        columnId: card.columnId,
-        text: card.text,
-        isOwn,
-        color: authorColor,
-        likes: likeTally,
-        myLikes,
-      }
-    }
-
-    return {
-      id: card.id,
-      columnId: card.columnId,
-      text: isOwn ? card.text : null,
-      isOwn,
-      hidden: true,
-      color: authorColor,
-      likes: likeTally,
-      myLikes,
-    }
+// Each participant gets their own filtered view of the board.
+export const sendBoard = (io, room, participant) => {
+  if (!participant.socketId) return
+  io.to(participant.socketId).emit('updateBoard', {
+    board: boardForParticipant(room.board, participant.id, colourLookup(room)),
   })
-
-  return { columns: board.columns, cards, revealed: board.revealed }
 }
 
-// Likes are stored as { participantId: count } so a participant can like a
-// card more than once and each person's contribution is tallied.
-const normalizeLikes = (likes) => {
-  if (likes instanceof Set || Array.isArray(likes)) {
-    return Object.fromEntries([...likes].map((id) => [id, 1]))
+export const broadcastBoard = (io, room) => {
+  for (const participant of room.participants.values()) {
+    sendBoard(io, room, participant)
   }
-  if (likes && typeof likes === 'object') return likes
-  return {}
 }
 
-const totalLikes = (likes) =>
-  Object.values(likes).reduce((total, count) => total + count, 0)
+export const sendTimer = (target, room) => {
+  target.emit('updateTimer', { timer: room.timer })
+}
 
-export const broadcastBoard = (io, roomId) => {
-  if (!retroBoards[roomId]) return
+export const broadcastTimer = (io, room) => sendTimer(io.to(room.id), room)
 
-  const socketsInRoom = io.sockets.adapter.rooms.get(roomId)
-  if (!socketsInRoom) return
-
-  for (const recipientId of socketsInRoom) {
-    io.to(recipientId).emit('updateBoard', {
-      board: boardForRecipient(roomId, recipientId),
+export const registerRetroHandlers = (
+  io,
+  socket,
+  { state, timerTickMs = 1000 },
+) => {
+  const onMember = (event, action, broadcast) => {
+    onSafe(socket, event, (payload) => {
+      const member = memberOf(state, payload.roomId, socket.id)
+      if (member && action(member, payload)) broadcast(io, member.room)
     })
   }
-}
 
-export const broadcastTimer = (io, roomId) => {
-  if (!retroTimers[roomId]) return
-  io.to(roomId).emit('updateTimer', { timer: retroTimers[roomId] })
-}
+  const onBoard = (event, action) => onMember(event, action, broadcastBoard)
+  const onTimer = (event, action) => onMember(event, action, broadcastTimer)
 
-export const registerRetroHandlers = (io, socket) => {
-  socket.on('addCard', ({ roomId, columnId, text }) => {
-    const participant = participantForSocket(roomId, socket.id)
-    if (!participant) return
-
-    ensureRetroState(roomId)
-    const board = retroBoards[roomId]
-    const column = board?.columns.find((c) => c.id === columnId)
-    if (!column || !text?.trim()) return
-
-    board.cards.push({
-      id: nextCardId(),
-      columnId,
-      text: text.trim(),
-      authorId: participant.participantId,
-      color: participant.color ?? null,
-      likes: {},
-    })
-
-    broadcastBoard(io, roomId)
-  })
-
-  socket.on('updateColumnTitle', ({ roomId, columnId, title }) => {
-    if (!participantForSocket(roomId, socket.id)) return
-
-    const board = retroBoards[roomId]
-    const column = board?.columns.find((candidate) => candidate.id === columnId)
-    const trimmedTitle = title?.trim()
-    if (!column || !trimmedTitle) return
-
-    column.title = trimmedTitle
-    broadcastBoard(io, roomId)
-  })
-
-  socket.on('addColumn', ({ roomId }) => {
-    if (!participantForSocket(roomId, socket.id)) return
-
-    ensureRetroState(roomId)
-    const board = retroBoards[roomId]
-    board.columns.push({ id: nextColumnId(), title: 'New Board' })
-    broadcastBoard(io, roomId)
-  })
-
-  const likedCardForParticipant = (roomId, cardId) => {
-    const participant = participantForSocket(roomId, socket.id)
-    const board = retroBoards[roomId]
-    if (!participant || !board?.revealed) return null
-
-    const card = board.cards.find((candidate) => candidate.id === cardId)
-    if (!card) return null
-
-    card.likes = normalizeLikes(card.likes)
-    return { card, participantId: participant.participantId }
-  }
-
-  socket.on('likeCard', ({ roomId, cardId }) => {
-    const target = likedCardForParticipant(roomId, cardId)
-    if (!target) return
-
-    const { card, participantId } = target
-    card.likes[participantId] = (card.likes[participantId] ?? 0) + 1
-    broadcastBoard(io, roomId)
-  })
-
-  socket.on('unlikeCard', ({ roomId, cardId }) => {
-    const target = likedCardForParticipant(roomId, cardId)
-    if (!target) return
-
-    const { card, participantId } = target
-    const count = card.likes[participantId] ?? 0
-    if (count <= 0) return
-
-    if (count === 1) delete card.likes[participantId]
-    else card.likes[participantId] = count - 1
-    broadcastBoard(io, roomId)
-  })
-
-  socket.on('editCard', ({ roomId, cardId, text }) => {
-    const board = retroBoards[roomId]
-    const participant = participantForSocket(roomId, socket.id)
-    const card = board?.cards.find((c) => c.id === cardId)
-    if (!card || card.authorId !== participant?.participantId || !text?.trim())
-      return
-
-    card.text = text.trim()
-    broadcastBoard(io, roomId)
-  })
-
-  socket.on('deleteCard', ({ roomId, cardId }) => {
-    const board = retroBoards[roomId]
-    if (!board) return
-
-    const participant = participantForSocket(roomId, socket.id)
-    const card = board.cards.find((c) => c.id === cardId)
-    if (!card || card.authorId !== participant?.participantId) return
-
-    board.cards = board.cards.filter((c) => c.id !== cardId)
-    broadcastBoard(io, roomId)
-  })
-
-  socket.on('revealCards', ({ roomId, visibility }) => {
-    const board = retroBoards[roomId]
-    if (!board) return
-
-    board.revealed = visibility ?? true
-    if (board.revealed) board.hasBeenRevealed = true
-    broadcastBoard(io, roomId)
-  })
-
-  socket.on('clearBoard', ({ roomId }) => {
-    if (!retroBoards[roomId]) return
-
-    retroBoards[roomId] = newRetroBoard()
-    broadcastBoard(io, roomId)
-  })
-
-  // --- Timer events --- any participant may start/pause/reset the shared timer.
-
-  const tick = (roomId) => {
-    const timer = retroTimers[roomId]
-    if (!timer) return
-
-    timer.remaining = Math.max(0, timer.remaining - 1)
-    broadcastTimer(io, roomId)
-
-    if (timer.remaining === 0) {
-      timer.running = false
-      stopRetroTimerInterval(roomId)
-      broadcastTimer(io, roomId)
-    }
-  }
-
-  socket.on('startTimer', ({ roomId }) => {
-    const timer = retroTimers[roomId]
-    if (!timer || timer.running || timer.remaining <= 0) return
-
-    timer.running = true
-    stopRetroTimerInterval(roomId)
-    retroTimerIntervals[roomId] = setInterval(() => tick(roomId), 1000)
-
-    broadcastTimer(io, roomId)
-  })
-
-  socket.on('pauseTimer', ({ roomId }) => {
-    const timer = retroTimers[roomId]
-    if (!timer) return
-
-    timer.running = false
-    stopRetroTimerInterval(roomId)
-
-    broadcastTimer(io, roomId)
-  })
-
-  socket.on('resetTimer', ({ roomId, duration }) => {
-    const timer = retroTimers[roomId]
-    if (!timer) return
-
-    stopRetroTimerInterval(roomId)
-
-    if (
-      Number.isInteger(duration) &&
-      duration > 0 &&
-      duration <= MAX_TIMER_DURATION
-    ) {
-      timer.duration = duration
-    }
-
-    timer.remaining = timer.duration
-    timer.running = false
-
-    broadcastTimer(io, roomId)
-  })
-}
-
-// Called whenever a room becomes empty (no connected participants left) to
-// avoid leaking setInterval timers for abandoned rooms.
-export const cleanupRetroTimerIfRoomEmpty = (roomId) => {
-  const hasConnectedParticipants = Object.values(rooms[roomId] ?? {}).some(
-    (participant) => participant.socketId,
+  onBoard('addCard', ({ room, participant }, payload) =>
+    addCard(room.board, participant, payload),
   )
-  if (!hasConnectedParticipants) {
-    stopRetroTimerInterval(roomId)
-  }
+  onBoard('assignCard', ({ room }, payload) => assignCard(room.board, payload))
+  onBoard('editCard', ({ room, participant }, payload) =>
+    editCard(room.board, participant, payload),
+  )
+  onBoard('deleteCard', ({ room, participant }, payload) =>
+    deleteCard(room.board, participant, payload),
+  )
+  onBoard('stackCard', ({ room }, payload) => stackCards(room.board, payload))
+  onBoard('bringCardToFront', ({ room }, payload) =>
+    bringCardToFront(room.board, payload),
+  )
+  onBoard('unstackCard', ({ room }, payload) =>
+    unstackCard(room.board, payload),
+  )
+  onBoard('likeCard', ({ room, participant }, payload) =>
+    likeCard(room.board, participant, payload),
+  )
+  onBoard('unlikeCard', ({ room, participant }, payload) =>
+    unlikeCard(room.board, participant, payload),
+  )
+  onBoard('updateColumnTitle', ({ room }, payload) =>
+    updateColumnTitle(room.board, payload),
+  )
+  onBoard('addColumn', ({ room }) => addColumn(room.board))
+  onBoard('deleteColumn', ({ room }, payload) =>
+    deleteColumn(room.board, payload),
+  )
+  onBoard('revealCards', ({ room }, { visibility }) =>
+    setBoardRevealed(room.board, visibility),
+  )
+  onBoard('clearBoard', ({ room }) => {
+    room.board = newRetroBoard()
+    return true
+  })
+
+  onTimer('startTimer', ({ room }) => {
+    if (!startTimer(room.timer)) return false
+    stopTimerInterval(state, room.id)
+    state.timerIntervals.set(
+      room.id,
+      setInterval(() => {
+        if (tickTimer(room.timer)) stopTimerInterval(state, room.id)
+        broadcastTimer(io, room)
+      }, timerTickMs),
+    )
+    return true
+  })
+  onTimer('pauseTimer', ({ room }) => {
+    stopTimerInterval(state, room.id)
+    return pauseTimer(room.timer)
+  })
+  onTimer('resetTimer', ({ room }, { duration }) => {
+    stopTimerInterval(state, room.id)
+    return resetTimer(room.timer, duration)
+  })
 }

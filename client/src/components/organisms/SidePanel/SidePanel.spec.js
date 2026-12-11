@@ -8,7 +8,7 @@ import {
 } from '../../../js/roomNav.js'
 import SidePanel from './SidePanel.vue'
 import Layout from '../../templates/Layout/Layout.vue'
-import socket from '../../../../socket.js'
+import socket from '../../../js/socket.js'
 import { createTestRouter, receiveSocketEvent } from '../../../test/helpers.js'
 import { brand } from '../../../brand/index.js'
 
@@ -151,14 +151,19 @@ describe('SidePanel', () => {
     },
   )
 
-  it('opens from a section trigger and supports the close button', async () => {
-    const wrapper = mount(SidePanel, { global: routerLinkStub })
+  it.each(['tools', 'users'])(
+    'opens from the closed %s icon and supports the close button',
+    async (section) => {
+      const wrapper = mount(SidePanel, { global: routerLinkStub })
 
-    await wrapper.get('.content-item.users .content-title').trigger('click')
-    expect(wrapper.get('aside').classes()).toContain('open')
-    await wrapper.get('[aria-label="Close side panel"]').trigger('click')
-    expect(wrapper.get('aside').classes()).not.toContain('open')
-  })
+      await wrapper
+        .get(`.content-item.${section} .content-title`)
+        .trigger('click')
+      expect(wrapper.get('aside').classes()).toContain('open')
+      await wrapper.get('[aria-label="Close side panel"]').trigger('click')
+      expect(wrapper.get('aside').classes()).not.toContain('open')
+    },
+  )
 
   it('switches tools in place on a room route', async () => {
     currentRoom.value = { roomId: 'room-one', roomName: 'Team' }
@@ -178,23 +183,22 @@ describe('SidePanel', () => {
     expect(wrapper.router.currentRoute.value.path).toBe('/room/room-one')
   })
 
-  it('navigates to the dashboard from its sidebar button without expanding a section', async () => {
+  it('opens the panel and navigates to the dashboard from its sidebar button', async () => {
     currentRoom.value = { roomId: 'room-one', roomName: 'Team' }
     const wrapper = await mountLayout('/room/room-one')
 
     const dashboard = wrapper.get('a.content-item.dashboard')
     expect(dashboard.attributes('href')).toBe('/dashboard')
     expect(dashboard.find('.title').exists()).toBe(false)
-    await wrapper.get('.logo').trigger('click')
-    expect(wrapper.get('a.content-item.dashboard .title').text()).toBe(
-      'Dashboard',
-    )
 
     await wrapper.get('a.content-item.dashboard').trigger('click')
     await flushPromises()
 
     expect(wrapper.router.currentRoute.value.path).toBe('/dashboard')
-    expect(wrapper.get('aside').classes()).not.toContain('open')
+    expect(wrapper.get('aside').classes()).toContain('open')
+    expect(wrapper.get('a.content-item.dashboard .title').text()).toBe(
+      'Dashboard',
+    )
   })
 
   it.each([

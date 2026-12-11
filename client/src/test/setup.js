@@ -8,12 +8,13 @@ import {
   wheelManualNames,
 } from '../js/roomNav.js'
 
-vi.mock('../../socket.js', () => ({
+vi.mock('../js/socket.js', () => ({
   default: {
     id: 'test-socket',
     emit: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
+    io: { on: vi.fn(), off: vi.fn() },
   },
 }))
 

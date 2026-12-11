@@ -1,6 +1,13 @@
 # Planning Poker
 
-A real-time planning poker application for agile teams to estimate work collaboratively. Built with Vue 3 on the frontend and a Node.js/Socket.IO server on the backend.
+[![CI](https://github.com/creepingitreal/planning-poker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/creepingitreal/planning-poker/actions/workflows/ci.yml)
+![Node 22](https://img.shields.io/badge/node-22-339933?logo=node.js&logoColor=white)
+![Vue 3](https://img.shields.io/badge/vue-3-4FC08D?logo=vue.js&logoColor=white)
+![Coverage gate 80%](https://img.shields.io/badge/coverage%20gate-80%25-brightgreen)
+
+A real-time collaboration app for agile teams, with Planning Poker, Retro Board,
+and Spin the Wheel tools. Built with Vue 3 on the frontend and a Node.js/Socket.IO
+server on the backend.
 
 ---
 
@@ -14,6 +21,11 @@ A real-time planning poker application for agile teams to estimate work collabor
 - **Reveal / hide votes** – Reveal all votes simultaneously to avoid anchoring bias, then hide them again.
 - **Clear votes** – Reset all votes to begin a new round.
 - **Session persistence** – Your session is saved for 24 hours so you can rejoin a session after a page refresh.
+- **Collaborative retrospectives** – Share a live retro board, reveal cards together, and use the built-in timer.
+- **Flexible retro boards** – Add up to 10 boards, or delete a board after confirmation; deleting a board also deletes its cards.
+- **Retro card stacks** – Group revealed cards with drag and drop, click any card in a stack to bring it to the front, and unstack by dragging back onto the board.
+- **Action item ownership** – Assign revealed Action Items cards to a participant or a custom name; Action Items cannot be stacked.
+- **Responsive retro layout** – Up to three boards fill a full-height row on wide screens; adding a fourth wraps boards into shorter rows. Smaller screens use fewer columns.
 
 ---
 
@@ -36,14 +48,16 @@ planning-poker/
 │   ├── src/
 │   │   ├── components/        # Atomic design: each component folder has .vue, .css, .spec.js
 │   │   │   ├── atoms/         # Icon, Vote
-│   │   │   ├── molecules/     # ButtonSection, RetroCard, SubNav, SidePanelContent, MessageModal
+│   │   │   ├── molecules/     # ButtonSection, RetroCard, ActionItemAssignee, RetroTimer, SubNav, SidePanelContent, MessageModal
 │   │   │   ├── organisms/     # Poker, RetroBoard, SpinTheWheel, Users, NavBar, SidePanel
 │   │   │   ├── templates/     # Layout (side panel, nav bar, router view)
 │   │   │   └── pages/         # JoinRoom, Dashboard, Room (route components)
 │   │   ├── router/            # Vue Router configuration
-│   │   ├── js/                # Utility generators (room IDs, names)
-│   │   └── socket.js          # Socket.IO client instance
+│   │   └── js/                # Client modules: Socket.IO instance, room state, name generator
+├── shared/                    # Modules shared by the client and server
 └── server/
+    ├── retro.js               # Retro board and timer Socket.IO handlers
+    ├── retroBoard.js          # Retro board and timer logic
     └── server.js              # Express + Socket.IO server
 ```
 
@@ -99,15 +113,15 @@ Run only the server in Docker (the client is served locally via Vite):
 docker-compose up --build
 ```
 
-The server will be available at \`http://localhost:8000\`.
+The server will be available at `http://localhost:8000`.
 
 ---
 
 ## Environment Variables
 
-| Variable            | Location | Default                   | Description                                   |
-| ------------------- | -------- | ------------------------- | --------------------------------------------- |
-| \`PUBLIC_BASE_URL\` | server   | \`http://localhost:5173\` | Base URL used to generate session share links |
+| Variable          | Location | Default                 | Description                                   |
+| ----------------- | -------- | ----------------------- | --------------------------------------------- |
+| `PUBLIC_BASE_URL` | server   | `http://localhost:5173` | Base URL used to generate session share links |
 
 ---
 
@@ -118,6 +132,29 @@ The server will be available at \`http://localhost:8000\`.
 3. **Vote** – Each player clicks a card value to cast their vote.
 4. **Reveal** – Click **Reveal Votes** to show all votes simultaneously.
 5. **Next round** – Click **Clear Votes** to reset and start a new round.
+
+### Retro Board
+
+Open the Retro tool in a room to collaborate on the default **Went Well**,
+**To Improve**, and **Action Items** boards. Use the small **Add board** button
+after the final board to add boards, up to 10 total. Delete a board with its
+delete button and confirm; the board and all its cards are removed. The final
+board can also be deleted, after which the empty state lets you add boards again.
+
+On revealed **Action Items** cards, use the owner icon to assign a room
+participant or enter a custom name. The server broadcasts the assignment to
+everyone in the room; use the unassign control to clear it. Action Items cards
+cannot be stacked.
+
+On wide screens, up to three boards share a full-height row; adding a fourth
+wraps boards into shorter rows. The layout uses two columns from 640 px and one
+below 640 px, with additional rows available by scrolling.
+
+Once cards are revealed, drag a card onto another card in the same board to
+stack them. The stack displays a stepped deck, with both side edges of the
+underlying cards visible. Click a card (or focus it and press **F**) to bring it
+to the front. Drag a stacked card onto empty space in its board to unstack it.
+Only the top card shows likes. Deleting a card requires confirmation.
 
 ### Core Variables
 
@@ -144,16 +181,39 @@ Suggested first pass sequence:
 
 ## Socket Events
 
-| Event                | Direction       | Description                            |
-| -------------------- | --------------- | -------------------------------------- |
-| \`createRoom\`       | Client → Server | Create a new room                      |
-| \`joinRoom\`         | Client → Server | Join an existing room by ID or name    |
-| \`getRoomName\`      | Client → Server | Resolve a room name from its ID        |
-| \`castVote\`         | Client → Server | Submit a vote                          |
-| \`revealVotes\`      | Client → Server | Toggle vote visibility for all players |
-| \`clearVotes\`       | Client → Server | Reset all votes in a room              |
-| \`roomJoined\`       | Server → Client | Confirms successful room join          |
-| \`updateRoom\`       | Server → Client | Broadcasts current players and votes   |
-| \`toggleVisibility\` | Server → Client | Broadcasts vote visibility state       |
-| \`roomNameResolved\` | Server → Client | Returns the room name for a given ID   |
-| \`roomError\`        | Server → Client | Reports a room-level error             |
+| Event              | Direction       | Description                                                              |
+| ------------------ | --------------- | ------------------------------------------------------------------------ |
+| `createRoom`       | Client → Server | Create a new room (the server generates the room ID)                     |
+| `joinRoom`         | Client → Server | Join by ID (invite link) or by name; send `sessionToken` to rejoin       |
+| `getRoomName`      | Client → Server | Resolve a room name from its ID                                          |
+| `castVote`         | Client → Server | Submit a vote (must be a card from `shared/voteDeck.mjs`)                |
+| `revealVotes`      | Client → Server | Show or hide votes for all players                                       |
+| `clearVotes`       | Client → Server | Reset all votes in a room and hide them                                  |
+| `roomJoined`       | Server → Client | Confirms the join with `roomId`, `roomName` and a private `sessionToken` |
+| `updateRoom`       | Server → Client | Each player's room view; others' votes are `'hidden'` until `revealed`   |
+| `roomNameResolved` | Server → Client | Returns the room name for a given ID                                     |
+| `roomError`        | Server → Client | Reports a room-level error                                               |
+
+### Retro Board and Timer Events
+
+| Event               | Direction       | Description                                                          |
+| ------------------- | --------------- | -------------------------------------------------------------------- |
+| `addCard`           | Client → Server | Add a card to a board                                                |
+| `editCard`          | Client → Server | Edit the participant's card                                          |
+| `deleteCard`        | Client → Server | Delete the participant's card                                        |
+| `likeCard`          | Client → Server | Add a like to a revealed card                                        |
+| `unlikeCard`        | Client → Server | Remove one of the participant's likes                                |
+| `assignCard`        | Client → Server | Assign or unassign a revealed Action Items card                      |
+| `stackCard`         | Client → Server | Stack a revealed card on another card in the same board              |
+| `unstackCard`       | Client → Server | Remove a card from its stack                                         |
+| `bringCardToFront`  | Client → Server | Move a stacked card to the front                                     |
+| `updateColumnTitle` | Client → Server | Rename a board                                                       |
+| `addColumn`         | Client → Server | Add a board, up to the 10-board limit                                |
+| `deleteColumn`      | Client → Server | Delete a board and its cards                                         |
+| `revealCards`       | Client → Server | Reveal or hide retro cards                                           |
+| `clearBoard`        | Client → Server | Clear cards and restore the default boards                           |
+| `startTimer`        | Client → Server | Start the retro timer                                                |
+| `pauseTimer`        | Client → Server | Pause the retro timer                                                |
+| `resetTimer`        | Client → Server | Reset the retro timer, optionally setting a duration                 |
+| `updateBoard`       | Server → Client | Send the participant-specific retro board state after a board change |
+| `updateTimer`       | Server → Client | Send the current retro timer state                                   |

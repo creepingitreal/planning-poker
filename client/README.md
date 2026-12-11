@@ -141,6 +141,25 @@ and dark colours if applicable. Changing branding requires a new frontend build;
 there is no runtime theme selector or backend configuration change. Vite bundles
 and versions the assets, so redeploy the complete build rather than individual files.
 
+## Retro Board Layout and Board Controls
+
+The Retro Board starts with **Went Well**, **To Improve**, and **Action Items**.
+The **Add board** control sits outside the final board and adds boards up to the
+10-board limit. Each board has a delete control that asks for confirmation;
+deleting a board also removes its cards. The final board can be deleted, and the
+empty state still provides an add control.
+
+The layout shows three boards per row at viewport widths of 1024 px and above,
+two boards per row from 640 px, and one board per row below 640 px. Two rows fit
+in the board area; additional rows scroll. Board changes are sent to the server
+over Socket.IO and broadcast to room participants. Room state is in memory, so
+restarting the server clears active rooms.
+
+Revealed cards on the **Action Items** board can be assigned to a room
+participant or a custom name with the owner control. Assignments are server
+authoritative and visible to all room participants; use the unassign control to
+clear an owner. Action Items cards cannot be stacked.
+
 ## Component Tests
 
 Run these commands from `client/`:
